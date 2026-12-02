@@ -1696,3 +1696,51 @@ body.loading-ui #controls-hint {
 #controls-hint {
   transition: opacity 260ms linear;
 }
+
+/* Blinking "F" prompt in the top HUD while a tree can be planted. */
+.plant-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.plant-prompt.hidden {
+  display: none;
+}
+
+.plant-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: rgba(163, 230, 53, 0.2);
+  border: 1px solid rgba(190, 242, 100, 0.6);
+  color: #eaffd1;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+  animation: plant-key-blink 1.15s ease-in-out infinite;
+}
+
+.plant-copy {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  color: rgba(240, 255, 230, 0.92);
+  text-shadow: 0 0 10px rgba(163, 230, 53, 0.35);
+}
+
+@keyframes plant-key-blink {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: 0 0 0 rgba(163, 230, 53, 0);
+  }
+  50% {
+    opacity: 0.45;
+    box-shadow: 0 0 12px rgba(163, 230, 53, 0.6);
+  }
+}

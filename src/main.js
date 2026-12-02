@@ -47,6 +47,7 @@ const treeGrowEl = document.getElementById('tree-grow');
 const plantCoolEl = document.getElementById('plant-cool');
 const plantCoolNumEl = document.getElementById('plant-cool-num');
 const treeQuotaStatusEl = document.getElementById('tree-quota-status');
+const plantPromptEl = document.getElementById('plant-prompt');
 const waveNumberEl = document.getElementById('wave-number');
 const waveDetailEl = document.getElementById('wave-detail');
 const waveAnnounceEl = document.getElementById('wave-announce');
@@ -844,6 +845,8 @@ function updateHUD() {
   const coolReady = coolLeft <= 0.05;
   plantCoolNumEl.textContent = coolReady ? '0.0' : coolLeft.toFixed(1);
   plantCoolEl.classList.toggle('is-ready', coolReady);
+  // Blinking F prompt while a tree can actually be planted.
+  plantPromptEl.classList.toggle('hidden', !(coolReady && isPlaying && !gameOver && !rewardOpen));
   treeQuotaEl.classList.toggle('critical', critical);
   treeQuotaEl.classList.toggle('short', !critical && missing > 0);
   treeQuotaStatusEl.textContent = critical

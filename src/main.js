@@ -14,7 +14,7 @@ import {
 } from './progression.js';
 import { Minimap } from './minimap.js';
 import { createMarsBiodome } from './biodome.js';
-import { GameAudio } from './audio.js';
+import { GameAudio } from './audio.js?v=chime1';
 
 window.__gameModuleLoaded = true;
 
@@ -901,7 +901,10 @@ function animate(now) {
     }
 
     if (isPlaying && !gameOver && !rewardOpen) {
-      if (plantCooldownTimer > 0) plantCooldownTimer = Math.max(0, plantCooldownTimer - dt);
+      if (plantCooldownTimer > 0) {
+        plantCooldownTimer = Math.max(0, plantCooldownTimer - dt);
+        if (plantCooldownTimer <= 0) gameAudio.plantReady();
+      }
       if (webShotCooldownTimer > 0) webShotCooldownTimer = Math.max(0, webShotCooldownTimer - dt);
 
       progression.update(dt);

@@ -90,6 +90,11 @@ export class GameAudio {
     this._noise({ dur: 0.1, gain: 0.06, filterFreq: 1200, filterTo: 500 });
   }
 
+  plantReady() {
+    this._tone({ type: 'sine', freq: 660, freqTo: 880, dur: 0.14, gain: 0.07 });
+    this._tone({ type: 'sine', freq: 880, freqTo: 1174, dur: 0.2, gain: 0.055, delay: 0.11 });
+  }
+
   ropeSnap() {
     this._noise({ dur: 0.12, gain: 0.16, filterFreq: 1400, filterTo: 280 });
     this._tone({ type: 'triangle', freq: 520, freqTo: 140, dur: 0.16, gain: 0.08 });

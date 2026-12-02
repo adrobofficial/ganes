@@ -728,6 +728,7 @@ document.addEventListener('pointerlockchange', () => {
     if (assetsReady && !gameOver && !rewardOpen) {
       overlaySubtitleEl.textContent = 'Paused — click below to jump back into the forest.';
       playBtn.textContent = 'RESUME';
+      overlayEl.classList.remove('is-loading');
       overlayEl.classList.remove('hidden');
       overlayEl.setAttribute('aria-hidden', 'false');
     }
@@ -793,7 +794,8 @@ async function init() {
     // No start menu: drop straight into the world. Pointer lock still needs
     // one click (browser rule), so show a small hint instead of a menu.
     document.body.classList.remove('loading-ui');
-    overlayEl.classList.remove('is-loading');
+    // Keep is-loading until the fade ends: removing it early would reveal
+    // the play button and controls for the duration of the overlay fade.
     overlayEl.classList.add('hidden');
     overlayEl.setAttribute('aria-hidden', 'true');
     lockHintEl.classList.add('show');

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Giant Forest Web Swinger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=death1" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/+esm"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <canvas id="speed-lines-canvas"></canvas>
+
+  <div id="forest-hud">
+    <div class="forest-header">
+      <span class="forest-title">OXYGEN</span>
+      <span id="oxygen-pct" class="forest-pct">100%</span>
+    </div>
+    <div id="oxygen-track" class="forest-bar-track">
+      <div id="oxygen-ghost" class="oxygen-ghost"></div>
+      <div id="oxygen-fill" class="oxygen-fill"></div>
+    </div>
+    <div id="tree-quota" class="tree-quota">
+      <div class="tree-stat">
+        <span class="tree-stat-label">Megvan</span>
+        <span id="tree-have">0</span>
+      </div>
+      <div class="tree-stat tree-stat-grow">
+        <span class="tree-stat-label">Nő</span>
+        <span id="tree-grow">0</span>
+      </div>
+      <div class="tree-stat tree-stat-need">
+        <span class="tree-stat-label">Kell</span>
+        <span id="tree-need">10</span>
+      </div>
+      <div class="tree-stat tree-stat-cool is-ready" id="plant-cool">
+        <span class="tree-stat-label">Újra</span>
+        <span id="plant-cool-num">0.0</span>
+      </div>
+      <div class="tree-quota-copy">
+        <span id="tree-quota-status">12 fa kell a szinthez</span>
+      </div>
+    </div>
+    <div class="forest-substats">
+      <span id="oxygen-label" class="sub-normal">Living trees keep the air breathable</span>
+    </div>
+    <div id="alert-banner" class="alert-banner hidden"></div>
+  </div>
+
+  <div id="toast-stack" aria-live="polite"></div>
+  <div id="boom-callout" class="boom-callout" aria-hidden="true">BOOM</div>
+
+  <!-- Top-Left Wave Panel -->
+  <div id="wave-panel">
+    <div class="wave-badge" id="wave-number">WAVE 1</div>
+    <div class="wave-detail" id="wave-detail">Starting in 5s...</div>
+  </div>
+
+  <div id="wave-announce" class="wave-announce hidden" aria-hidden="true">
+    <div class="wave-announce-burst"></div>
+    <div class="wave-announce-kicker">GET READY</div>
+    <div class="wave-announce-title" id="wave-announce-title">WAVE 1</div>
+    <div class="wave-announce-sub" id="wave-announce-sub">MONSTERS INCOMING</div>
+  </div>
+
+  <div id="reward-overlay" class="reward-overlay hidden">
+    <div class="reward-kicker" id="reward-kicker">WAVE CLEARED</div>
+    <h2 class="reward-title">Pick one reward</h2>
+    <div id="reward-cards" class="reward-cards"></div>
+  </div>
+
+  <!-- Fixed center crosshair -->
+  <div id="crosshair" aria-hidden="true">
+    <div class="crosshair-dot"></div>
+    <div class="crosshair-ring"></div>
+  </div>
+
+  <!-- Bottom-left radar: trees, main tree, enemies -->
+  <div id="minimap-wrap">
+    <canvas id="minimap-canvas" width="208" height="208" aria-label="Minimap"></canvas>
+    <div class="minimap-legend">
+      <span class="dot enemy"></span> Enemy
+      <span class="dot restrained"></span> Tethered
+    </div>
+  </div>
+
+  <!-- Minimal HUD -->
+  <div id="hud">
+    <div class="hud-speed">
+      <span id="speed-value">0</span>
+      <span class="hud-unit">KM/H</span>
+    </div>
+    <div id="swing-status" class="hud-status">READY</div>
+    <div id="plant-status" class="hud-plant">F: PLANT TREE</div>
+  </div>
+
+  <div id="controls-hint">
+    <span><b>WASD</b> Move / Steer</span>
+    <span><b>SPACE</b> Jump</span>
+    <span><b>LMB</b> Swing / Tether Monster</span>
+    <span><b>F</b> Plant Tree</span>
+    <span><b>1-4</b> Legendaries</span>
+    <span><b>SHIFT</b> Boost / Sprint</span>
+    <span><b>ESC</b> Pause</span>
+  </div>
+
+  <div id="death-screen" class="death-screen hidden" aria-hidden="true">
+    <div class="death-card">
+      <div class="death-kicker">Elfogyott az oxigén</div>
+      <h2>Megfulladtál</h2>
+      <p id="death-detail">A levegő nullára esett.</p>
+      <button id="death-retry" type="button">Újrakezdés</button>
+    </div>
+  </div>
+
+  <!-- Start / Pause Overlay -->
+  <div id="overlay">
+    <div class="overlay-card">
+      <h1>GIANT FOREST<br /><span>WEB SWINGER</span></h1>
+      <p id="overlay-subtitle">Loading forest &amp; character assets...</p>
+      <div class="loading-bar-wrap" id="loading-wrap">
+        <div class="loading-bar" id="loading-bar"></div>
+      </div>
+      <button id="play-btn" disabled>CLICK TO PLAY</button>
+      <div class="overlay-controls">
+        <div><b>WASD</b> Move &amp; Air Steer</div>
+        <div><b>Mouse</b> Look Around</div>
+        <div><b>Space</b> Jump</div>
+        <div><b>Hold Left Click</b> Shoot Black Web &amp; Swing</div>
+        <div><b>Release Left Click</b> Launch with Momentum</div>
+        <div><b>Shift</b> Sprint / Swing Boost</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var sub = document.getElementById('overlay-subtitle');
+      if (window.location.protocol === 'file:') {
+        sub.innerHTML =
+          'A böngésző biztonsági okokból tiltja a 3D fájlok betöltését <b>file://</b> módban.<br>Indítsd el helyi szerveren (pl. <b>start-server.bat</b> vagy Live Server)!';
+        return;
+      }
+      setTimeout(function () {
+        if (!window.__gameModuleLoaded) {
+          sub.textContent =
+            'Hiba: A Three.js modul nem tudott betöltődni (ellenőrizd az internetkapcsolatot vagy a konzolt).';
+        }
+      }, 10000);
+    })();
+  </script>
+  <script type="module" src="src/main.js?v=grow1"></script>
+</body>
+</html>

@@ -14,7 +14,7 @@ import {
 } from './progression.js';
 import { Minimap } from './minimap.js';
 import { createMarsBiodome } from './biodome.js';
-import { GameAudio } from './audio.js?v=chime1';
+import { GameAudio } from './audio.js?v=chime2';
 
 window.__gameModuleLoaded = true;
 

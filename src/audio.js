@@ -91,8 +91,9 @@ export class GameAudio {
   }
 
   plantReady() {
-    this._tone({ type: 'sine', freq: 660, freqTo: 880, dur: 0.14, gain: 0.07 });
-    this._tone({ type: 'sine', freq: 880, freqTo: 1174, dur: 0.2, gain: 0.055, delay: 0.11 });
+    this._tone({ type: 'triangle', freq: 784, freqTo: 1046, dur: 0.12, gain: 0.12 });
+    this._tone({ type: 'triangle', freq: 1046, freqTo: 1318, dur: 0.14, gain: 0.1, delay: 0.1 });
+    this._tone({ type: 'sine', freq: 1568, freqTo: 2093, dur: 0.18, gain: 0.07, delay: 0.22 });
   }
 
   ropeSnap() {

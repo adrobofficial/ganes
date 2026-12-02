@@ -54,6 +54,93 @@ const waveAnnounceSubEl = document.getElementById('wave-announce-sub');
 const rewardOverlayEl = document.getElementById('reward-overlay');
 const rewardKickerEl = document.getElementById('reward-kicker');
 const rewardCardsEl = document.getElementById('reward-cards');
+const offscreenMarkersEl = document.getElementById('offscreen-markers');
+
+// Off-screen monster chevrons
+const offscreenMarkers = new Map();
+const _markerWorld = new THREE.Vector3();
+const _markerNdc = new THREE.Vector3();
+const _markerCamDir = new THREE.Vector3();
+
+function _ensureOffscreenMarker(id) {
+  let el = offscreenMarkers.get(id);
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'offscreen-marker';
+    offscreenMarkersEl.appendChild(el);
+    offscreenMarkers.set(id, el);
+  }
+  return el;
+}
+
+function hideOffscreenMarkers() {
+  for (const el of offscreenMarkers.values()) el.style.opacity = '0';
+}
+
+/**
+ * Edge chevrons for monsters outside the camera view. They stay tiny and
+ * semi-transparent so they never cover the action, and turn amber for
+ * monsters that are already tethered or tied down.
+ */
+function updateOffscreenMarkers() {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const cx = width / 2;
+  const cy = height / 2;
+  const margin = 46;
+  const halfW = Math.max(40, cx - margin);
+  const halfH = Math.max(40, cy - margin);
+  camera.getWorldDirection(_markerCamDir);
+
+  const live = new Set();
+  for (let i = 0; i < monsters.monsters.length; i++) {
+    const m = monsters.monsters[i];
+    if (!m || m.dead || !m.model || m.model.visible === false) continue;
+    live.add(m.id);
+
+    _markerWorld.set(m.pos.x, m.pos.y + (m.height || 10) * 0.55, m.pos.z);
+    const toX = _markerWorld.x - camera.position.x;
+    const toY = _markerWorld.y - camera.position.y;
+    const toZ = _markerWorld.z - camera.position.z;
+    const behind = toX * _markerCamDir.x + toY * _markerCamDir.y + toZ * _markerCamDir.z <= 0;
+    _markerNdc.copy(_markerWorld).project(camera);
+
+    const el = _ensureOffscreenMarker(m.id);
+    const onScreen =
+      !behind &&
+      _markerNdc.z > -1 &&
+      _markerNdc.z < 1 &&
+      Math.abs(_markerNdc.x) < 0.93 &&
+      Math.abs(_markerNdc.y) < 0.9;
+    if (onScreen) {
+      el.style.opacity = '0';
+      continue;
+    }
+
+    // Screen-space direction from the center toward the monster (y points down).
+    let dx = (behind ? -_markerNdc.x : _markerNdc.x) * cx;
+    let dy = -(behind ? -_markerNdc.y : _markerNdc.y) * cy;
+    if (Math.abs(dx) < 1e-3 && Math.abs(dy) < 1e-3) dy = -1;
+    const k = Math.min(halfW / Math.max(1e-3, Math.abs(dx)), halfH / Math.max(1e-3, Math.abs(dy)));
+    const px = cx + dx * k;
+    const py = cy + dy * k;
+    const angle = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+
+    const bound = !!(m.tetheredToPlayer || (m.restrained && m.restrained.active));
+    el.classList.toggle('bound', bound);
+    el.style.left = `${px.toFixed(1)}px`;
+    el.style.top = `${py.toFixed(1)}px`;
+    el.style.transform = `translate(-50%, -50%) rotate(${angle.toFixed(1)}deg)`;
+    el.style.opacity = bound ? '0.5' : '0.7';
+  }
+
+  for (const [id, el] of offscreenMarkers) {
+    if (!live.has(id)) {
+      el.remove();
+      offscreenMarkers.delete(id);
+    }
+  }
+}
 
 // Renderer
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -915,6 +1002,8 @@ function animate(now) {
     updateHUD();
     updatePlantingPreview(mods);
     minimap.update(player.root.position, thirdPersonCam.yaw, world, monsters.monsters);
+    if (isPlaying && !gameOver && !rewardOpen) updateOffscreenMarkers();
+    else hideOffscreenMarkers();
   }
 
   renderer.render(scene, camera);

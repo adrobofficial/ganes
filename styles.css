@@ -237,6 +237,7 @@ html, body {
 .tree-quota {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 10px;
   padding: 8px 10px;
@@ -314,6 +315,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex: 1 1 140px;
   min-width: 0;
 }
 
@@ -327,6 +329,7 @@ html, body {
 #tree-quota-status {
   font-size: 13px;
   font-weight: 700;
+  line-height: 1.2;
   color: #f4ffe8;
 }
 
@@ -1618,4 +1621,32 @@ html, body {
 
 @keyframes toast-out {
   to { opacity: 0; transform: translateY(-8px) scale(0.96); }
+}
+
+/* Off-screen monster indicators: a small edge chevron, never in the way. */
+#offscreen-markers {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+}
+
+.offscreen-marker {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 12px solid rgba(255, 91, 74, 0.85);
+  filter: drop-shadow(0 0 5px rgba(255, 91, 74, 0.45));
+  opacity: 0;
+  transition: opacity 140ms linear;
+  will-change: transform, opacity;
+}
+
+.offscreen-marker.bound {
+  border-bottom-color: rgba(255, 183, 3, 0.85);
+  filter: drop-shadow(0 0 5px rgba(255, 183, 3, 0.4));
 }

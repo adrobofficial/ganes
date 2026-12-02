@@ -33,23 +33,23 @@
     </div>
     <div id="tree-quota" class="tree-quota">
       <div class="tree-stat">
-        <span class="tree-stat-label">Megvan</span>
+        <span class="tree-stat-label">Have</span>
         <span id="tree-have">0</span>
       </div>
       <div class="tree-stat tree-stat-grow">
-        <span class="tree-stat-label">Nő</span>
+        <span class="tree-stat-label">Growing</span>
         <span id="tree-grow">0</span>
       </div>
       <div class="tree-stat tree-stat-need">
-        <span class="tree-stat-label">Kell</span>
+        <span class="tree-stat-label">Need</span>
         <span id="tree-need">10</span>
       </div>
       <div class="tree-stat tree-stat-cool is-ready" id="plant-cool">
-        <span class="tree-stat-label">Újra</span>
+        <span class="tree-stat-label">Replant</span>
         <span id="plant-cool-num">0.0</span>
       </div>
       <div class="tree-quota-copy">
-        <span id="tree-quota-status">12 fa kell a szinthez</span>
+        <span id="tree-quota-status">12 trees needed to level up</span>
       </div>
     </div>
     <div class="forest-substats">
@@ -117,10 +117,10 @@
 
   <div id="death-screen" class="death-screen hidden" aria-hidden="true">
     <div class="death-card">
-      <div class="death-kicker">Elfogyott az oxigén</div>
-      <h2>Megfulladtál</h2>
-      <p id="death-detail">A levegő nullára esett.</p>
-      <button id="death-retry" type="button">Újrakezdés</button>
+      <div class="death-kicker">Out of oxygen</div>
+      <h2>You suffocated</h2>
+      <p id="death-detail">The air dropped to zero.</p>
+      <button id="death-retry" type="button">Restart</button>
     </div>
   </div>
 
@@ -149,17 +149,17 @@
       var sub = document.getElementById('overlay-subtitle');
       if (window.location.protocol === 'file:') {
         sub.innerHTML =
-          'A böngésző biztonsági okokból tiltja a 3D fájlok betöltését <b>file://</b> módban.<br>Indítsd el helyi szerveren (pl. <b>start-server.bat</b> vagy Live Server)!';
+          'Browsers block loading 3D files in <b>file://</b> mode for security reasons.<br>Start a local server (e.g. <b>start-server.bat</b> or Live Server)!';
         return;
       }
       setTimeout(function () {
         if (!window.__gameModuleLoaded) {
           sub.textContent =
-            'Hiba: A Three.js modul nem tudott betöltődni (ellenőrizd az internetkapcsolatot vagy a konzolt).';
+            'Error: The Three.js module could not load (check your internet connection or the console).';
         }
       }, 10000);
     })();
   </script>
-  <script type="module" src="src/main.js?v=grow1"></script>
+  <script type="module" src="src/main.js?v=grow2"></script>
 </body>
 </html>

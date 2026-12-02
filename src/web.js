@@ -93,7 +93,7 @@ export class WebSystem {
   }
 
   _bindHit(monster, worldPoint) {
-    const names = ['Head', 'Arm.L', 'Arm.R', 'Arm.L_end', 'Arm.R_end', 'Leg.L', 'Leg.R', 'Leg.L_end', 'Leg.R_end', 'Body'];
+    const names = ['Head', 'ArmL', 'ArmR', 'ArmL_end', 'ArmR_end', 'LegL', 'LegR', 'LegL_end', 'LegR_end', 'Body'];
     const bones = monster.partBones;
     let bone = null;
     let best = Infinity;

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createTerrain, getTerrainHeight } from './terrain.js';
 import { ForestHealthSystem } from './forestHealth.js?v=trees1';
 import { ForestWorld } from './world.js?v=grow1';
-import { MonsterManager } from './monsters.js?v=arms2';
+import { MonsterManager } from './monsters.js?v=arms3';
 import { WebSystem } from './web.js?v=phys1';
 import { PlayerController } from './player.js';
 import { ThirdPersonCamera } from './camera.js';
@@ -369,7 +369,7 @@ function showDeathScreen(detail) {
 }
 
 healthSystem.onForestCollapsed = () => {
-  showDeathScreen(`A fák elpusztultak a ${monsters.wave}. hullámban. Újrakezdheted.`);
+  showDeathScreen(`The trees died in wave ${monsters.wave}. You can try again.`);
 };
 
 // Input State
@@ -415,7 +415,7 @@ function tryPlantTree(isAncientSeed = false) {
   const { x, z } = getPlantTargetCoords();
   const check = world.validatePlantPosition(x, z, isAncientSeed ? null : canAffordPlant);
   if (!check.valid) {
-    showAlert('Ide nem lehet, túl sok fa van a közelben', 'warn', 1600);
+    showAlert('You cannot plant here — too many trees nearby', 'warn', 1600);
     return false;
   }
 
@@ -423,7 +423,7 @@ function tryPlantTree(isAncientSeed = false) {
   if (!isAncientSeed) {
     plantCooldownTimer = mods.plantCooldown;
     progression.awardPoints(POINT_REWARDS.plantTree, 'Tree Planted', { countCombo: false });
-    showAlert('Fa elültetve — a lomb erősíti a hintát és a hálót', 'info', 2000);
+    showAlert('Tree planted — the canopy boosts swinging and webs', 'info', 2000);
     gameAudio.plant();
   }
   return true;
@@ -739,17 +739,17 @@ function updateHUD() {
   treeQuotaEl.classList.toggle('critical', critical);
   treeQuotaEl.classList.toggle('short', !critical && missing > 0);
   treeQuotaStatusEl.textContent = critical
-    ? `Kritikus — még ${Math.max(1, missing)} fa kell`
+    ? `Critical — ${Math.max(1, missing)} more trees needed`
     : missing > 0
-      ? `Még ${missing} kifejlett fa kell`
+      ? `${missing} more mature trees needed`
       : rising
-        ? 'Megvan a szint, az oxigén nő'
-        : 'Megvan a szint';
+        ? 'Quota met, oxygen rising'
+        : 'Quota met';
   oxygenLabelEl.textContent = critical
-    ? 'Kevés a fa, a mozgás lelassul'
+    ? 'Too few trees, movement slows'
     : rising
-      ? 'A fák tartják a levegőt'
-      : 'Az oxigén fogy';
+      ? 'The trees keep the air breathable'
+      : 'Oxygen is dropping';
 
   if (monsters.waveState === 'countdown') {
     const sec = Math.ceil(monsters.countdownTimer);
@@ -822,7 +822,7 @@ function animate(now) {
       healthSystem.regenerate(dt, mods.treeRegenPerSec);
       healthSystem.update(dt, monsters.wave);
       if (healthSystem.displayedOxygen <= 0) {
-        showDeathScreen(`Az oxigén elfogyott a ${monsters.wave}. hullámban.`);
+        showDeathScreen(`Oxygen ran out in wave ${monsters.wave}.`);
       }
       const forest = healthSystem.getBuffs();
       const statsNow = healthSystem.getStats();

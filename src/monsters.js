@@ -13,6 +13,10 @@ const MONSTER_CONFIGS = [
   { path: 'assets/monster6.glb', scale: 6.7, radius: 9.5, height: 38.5, hpMult: 1.75, spdMult: 0.85, dmgMult: 1.5 },
 ];
 
+// GLTFLoader sanitizes node names, so 'Arm.L' arrives as 'ArmL'.
+// Every bone lookup compares with dots stripped.
+const boneKey = (name) => String(name || '').replace(/\./g, '');
+
 const MONSTER_ANIMS = {
   idle: 'EnemyArmature|EnemyArmature|EnemyArmature|Idle',
   walk: 'EnemyArmature|EnemyArmature|EnemyArmature|Walk',
@@ -123,10 +127,10 @@ export class MonsterManager {
       const bones = mesh.skeleton.bones;
       const inverses = mesh.skeleton.boneInverses;
       const pairs = [
-        ['Arm.L', 'Arm.L_end', 0.52],
-        ['Arm.R', 'Arm.R_end', 0.52],
-        ['Leg.L', 'Leg.L_end', 0.58],
-        ['Leg.R', 'Leg.R_end', 0.58],
+        ['ArmL', 'ArmL_end', 0.52],
+        ['ArmR', 'ArmR_end', 0.52],
+        ['LegL', 'LegL_end', 0.58],
+        ['LegR', 'LegR_end', 0.58],
       ];
       for (let p = 0; p < pairs.length; p++) {
         const parentName = pairs[p][0];
@@ -134,8 +138,8 @@ export class MonsterManager {
         let pi = -1;
         let ei = -1;
         for (let i = 0; i < bones.length; i++) {
-          if (bones[i].name === parentName) pi = i;
-          if (bones[i].name === endName) ei = i;
+          if (boneKey(bones[i].name) === parentName) pi = i;
+          if (boneKey(bones[i].name) === endName) ei = i;
         }
         if (pi < 0 || ei < 0 || !inverses[pi]) continue;
         const armLen = Math.max(1e-5, bones[ei].position.length());
@@ -483,7 +487,7 @@ export class MonsterManager {
 
     this._playAnim(monster, 'run', 0.05);
     monster.model.traverse((node) => {
-      if (node.isBone) monster.partBones[node.name] = node;
+      if (node.isBone) monster.partBones[boneKey(node.name)] = node;
       if (node.isSkinnedMesh) node.onBeforeRender = () => this._swingArms(monster);
     });
     this._createHpBar(monster);
@@ -873,11 +877,11 @@ export class MonsterManager {
   }
 
   _ropeRegion(rope) {
-    const name = rope.bone && rope.bone.name ? rope.bone.name : '';
-    if (name.indexOf('Leg.L') === 0) return 'legL';
-    if (name.indexOf('Leg.R') === 0) return 'legR';
-    if (name.indexOf('Arm.L') === 0) return 'armL';
-    if (name.indexOf('Arm.R') === 0) return 'armR';
+    const name = boneKey(rope.bone && rope.bone.name);
+    if (name.indexOf('LegL') === 0) return 'legL';
+    if (name.indexOf('LegR') === 0) return 'legR';
+    if (name.indexOf('ArmL') === 0) return 'armL';
+    if (name.indexOf('ArmR') === 0) return 'armR';
     if (name === 'Head') return 'head';
     return 'body';
   }
@@ -1484,7 +1488,7 @@ export class MonsterManager {
     if (m._rag) return m._rag;
     const bones = {};
     m.model.traverse((c) => {
-      if (c.isBone) bones[c.name] = c;
+      if (c.isBone) bones[boneKey(c.name)] = c;
     });
     const joint = (bone, maxAngle) => {
       if (!bone) return null;
@@ -1503,28 +1507,29 @@ export class MonsterManager {
     const joints = [
       joint(bones.Body, 0.55),
       joint(bones.Head, 0.85),
-      joint(bones['Arm.L'], 1.35),
-      joint(bones['Arm.L_end'], 1.7),
-      joint(bones['Arm.R'], 1.35),
-      joint(bones['Arm.R_end'], 1.7),
-      joint(bones['Leg.L'], 0.85),
-      joint(bones['Leg.L_end'], 1.25),
-      joint(bones['Leg.R'], 0.85),
-      joint(bones['Leg.R_end'], 1.25),
+      joint(bones.ArmL, 1.35),
+      joint(bones.ArmL_end, 1.7),
+      joint(bones.ArmR, 1.35),
+      joint(bones.ArmR_end, 1.7),
+      joint(bones.LegL, 0.85),
+      joint(bones.LegL_end, 1.25),
+      joint(bones.LegR, 0.85),
+      joint(bones.LegR_end, 1.25),
     ].filter(Boolean);
+    const pick = (name) => joints.find((j) => boneKey(j.bone.name) === name) || null;
     m._rag = {
       active: false,
       joints,
-      body: joints.find((j) => j.bone.name === 'Body'),
-      head: joints.find((j) => j.bone.name === 'Head'),
-      armL: joints.find((j) => j.bone.name === 'Arm.L'),
-      armR: joints.find((j) => j.bone.name === 'Arm.R'),
-      armL2: joints.find((j) => j.bone.name === 'Arm.L_end'),
-      armR2: joints.find((j) => j.bone.name === 'Arm.R_end'),
-      legL: joints.find((j) => j.bone.name === 'Leg.L'),
-      legR: joints.find((j) => j.bone.name === 'Leg.R'),
-      legL2: joints.find((j) => j.bone.name === 'Leg.L_end'),
-      legR2: joints.find((j) => j.bone.name === 'Leg.R_end'),
+      body: pick('Body'),
+      head: pick('Head'),
+      armL: pick('ArmL'),
+      armR: pick('ArmR'),
+      armL2: pick('ArmL_end'),
+      armR2: pick('ArmR_end'),
+      legL: pick('LegL'),
+      legR: pick('LegR'),
+      legL2: pick('LegL_end'),
+      legR2: pick('LegR_end'),
     };
     return m._rag;
   }
@@ -1808,7 +1813,7 @@ export class MonsterManager {
       const bones = obj.skeleton.bones;
       for (let i = 0; i < bones.length; i++) {
         const bone = bones[i];
-        if (bone && bone.name) found[bone.name] = bone;
+        if (bone && bone.name) found[boneKey(bone.name)] = bone;
       }
     });
     m._limbBones = found;
@@ -1850,23 +1855,23 @@ export class MonsterManager {
       bone.quaternion.copy(this._parentQ).invert().multiply(this._worldQ).normalize();
       bone.updateMatrix();
     };
-    flail('Arm.L', t * 1.05, amp * 1.25);
-    flail('Arm.R', t * 1.05 + Math.PI, amp * 1.25);
-    const left = bones['Arm.L'];
-    const right = bones['Arm.R'];
+    flail('ArmL', t * 1.05, amp * 1.25);
+    flail('ArmR', t * 1.05 + Math.PI, amp * 1.25);
+    const left = bones.ArmL;
+    const right = bones.ArmR;
     if (left) left.updateMatrixWorld(true);
     if (right) right.updateMatrixWorld(true);
-    flail('Arm.L_end', t * 1.7 + 0.6, amp * 1.55);
-    flail('Arm.R_end', t * 1.7 + Math.PI + 0.6, amp * 1.55);
+    flail('ArmL_end', t * 1.7 + 0.6, amp * 1.55);
+    flail('ArmR_end', t * 1.7 + Math.PI + 0.6, amp * 1.55);
     if (m.dead || m.dropVelY != null || (m.restrained && m.restrained.active)) {
-      flail('Leg.L', t * 0.85, amp * 0.9);
-      flail('Leg.R', t * 0.85 + Math.PI, amp * 0.9);
-      const legL = bones['Leg.L'];
-      const legR = bones['Leg.R'];
+      flail('LegL', t * 0.85, amp * 0.9);
+      flail('LegR', t * 0.85 + Math.PI, amp * 0.9);
+      const legL = bones.LegL;
+      const legR = bones.LegR;
       if (legL) legL.updateMatrixWorld(true);
       if (legR) legR.updateMatrixWorld(true);
-      flail('Leg.L_end', t * 1.25 + 0.4, amp);
-      flail('Leg.R_end', t * 1.25 + Math.PI + 0.4, amp);
+      flail('LegL_end', t * 1.25 + 0.4, amp);
+      flail('LegR_end', t * 1.25 + Math.PI + 0.4, amp);
     }
     m.model.updateMatrixWorld(true);
     m.model.traverse((obj) => {
@@ -1977,26 +1982,26 @@ export class MonsterManager {
       ['Root', 0.28, 3.0, 1.0, 0.0],
       ['Body', 0.30, 2.6, 1.25, 0.55],
       ['Head', 0.22, 1.4, 1.0, 0.15],
-      ['Arm.L', 0.16, 1.1, 1.4, 0.85],
-      ['Arm.R', 0.16, 1.1, 1.4, 0.85],
-      ['Leg.L', 0.17, 1.4, 1.4, 0.65],
-      ['Leg.R', 0.17, 1.4, 1.4, 0.65],
-      ['Arm.L_end', 0.13, 0.8, 1.2, 0.95],
-      ['Arm.R_end', 0.13, 0.8, 1.2, 0.95],
-      ['Leg.L_end', 0.14, 0.9, 1.2, 0.75],
-      ['Leg.R_end', 0.14, 0.9, 1.2, 0.75],
+      ['ArmL', 0.16, 1.1, 1.4, 0.85],
+      ['ArmR', 0.16, 1.1, 1.4, 0.85],
+      ['LegL', 0.17, 1.4, 1.4, 0.65],
+      ['LegR', 0.17, 1.4, 1.4, 0.65],
+      ['ArmL_end', 0.13, 0.8, 1.2, 0.95],
+      ['ArmR_end', 0.13, 0.8, 1.2, 0.95],
+      ['LegL_end', 0.14, 0.9, 1.2, 0.75],
+      ['LegR_end', 0.14, 0.9, 1.2, 0.75],
     ];
     const parentMap = {
       Body: 'Root',
-      'Leg.L': 'Root',
-      'Leg.R': 'Root',
+      LegL: 'Root',
+      LegR: 'Root',
       Head: 'Body',
-      'Arm.L': 'Body',
-      'Arm.R': 'Body',
-      'Arm.L_end': 'Arm.L',
-      'Arm.R_end': 'Arm.R',
-      'Leg.L_end': 'Leg.L',
-      'Leg.R_end': 'Leg.R',
+      ArmL: 'Body',
+      ArmR: 'Body',
+      ArmL_end: 'ArmL',
+      ArmR_end: 'ArmR',
+      LegL_end: 'LegL',
+      LegR_end: 'LegR',
     };
 
     m.model.updateMatrixWorld(true);
@@ -2667,10 +2672,10 @@ export class MonsterManager {
     const parts = [
       ['Body', 0.5],
       ['Head', 0.3],
-      ['Arm.L', 0.22],
-      ['Arm.R', 0.22],
-      ['Leg.L', 0.26],
-      ['Leg.R', 0.26],
+      ['ArmL', 0.22],
+      ['ArmR', 0.22],
+      ['LegL', 0.26],
+      ['LegR', 0.26],
     ];
     const spheres = this._spheres;
     spheres.length = 0;

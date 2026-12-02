@@ -488,7 +488,11 @@ export class MonsterManager {
     this._playAnim(monster, 'run', 0.05);
     monster.model.traverse((node) => {
       if (node.isBone) monster.partBones[boneKey(node.name)] = node;
-      if (node.isSkinnedMesh) node.onBeforeRender = () => this._swingArms(monster);
+      if (node.isSkinnedMesh)
+        node.onBeforeRender = () => {
+          const amp = this._armFlailAmp(monster);
+          if (amp > 0) this._swingArms(monster, amp);
+        };
     });
     this._createHpBar(monster);
     this.monsters.push(monster);
@@ -1081,7 +1085,7 @@ export class MonsterManager {
     plantArm(rag.armL, rag.armL2, armL, stepL, 0.5, 'armL');
     plantArm(rag.armR, rag.armR2, armR, stepR, -0.5, 'armR');
     const jumping = Math.max(windup, Math.min(1, (m.hopHeight || 0) / 3));
-    this._swingArms(m, 0.85 + heave * 0.35 + jumping * 0.7);
+    this._swingArms(m, 0.45 + heave * 0.2 + jumping * 0.3);
   }
 
   _syncRopeAnchor(rope) {
@@ -1440,7 +1444,7 @@ export class MonsterManager {
       strainRate: anchorTree
         ? (anchorTree.isMainTree
             ? 5.5
-            : (monster.isStrong ? 42 : 26) * (1 + Math.max(0, this.wave - 1) * 0.05)) *
+            : (monster.isStrong ? 20 : 12) * (1 + Math.max(0, this.wave - 1) * 0.05)) *
           (modifiers ? modifiers.treeStrainMult : 1)
         : 0,
       tension: 0,
@@ -1829,14 +1833,8 @@ export class MonsterManager {
     if (!m || m.isUfo || !m.model) return;
     const bones = this._limbBones(m);
     const t = m.armPhase || m.strugglePhase || 0;
-    if (amp == null) {
-      amp = 0.75;
-      if (m.dropVelY != null) amp = 1.3;
-      if (m.restrained && m.restrained.active) {
-        amp = 1.15 + Math.min(1, (m.hopHeight || 0) / 3) * 0.5;
-      }
-      if (m.dead) amp = 1.45;
-    }
+    if (amp == null) amp = this._armFlailAmp(m);
+    if (amp <= 0) return;
     const flail = (name, phase, amount) => {
       const bone = bones[name];
       if (!bone || !bone.parent) return;
@@ -1855,28 +1853,43 @@ export class MonsterManager {
       bone.quaternion.copy(this._parentQ).invert().multiply(this._worldQ).normalize();
       bone.updateMatrix();
     };
-    flail('ArmL', t * 1.05, amp * 1.25);
-    flail('ArmR', t * 1.05 + Math.PI, amp * 1.25);
+    flail('ArmL', t * 1.05, amp * 0.55);
+    flail('ArmR', t * 1.05 + Math.PI, amp * 0.55);
     const left = bones.ArmL;
     const right = bones.ArmR;
     if (left) left.updateMatrixWorld(true);
     if (right) right.updateMatrixWorld(true);
-    flail('ArmL_end', t * 1.7 + 0.6, amp * 1.55);
-    flail('ArmR_end', t * 1.7 + Math.PI + 0.6, amp * 1.55);
+    flail('ArmL_end', t * 1.7 + 0.6, amp * 0.65);
+    flail('ArmR_end', t * 1.7 + Math.PI + 0.6, amp * 0.65);
     if (m.dead || m.dropVelY != null || (m.restrained && m.restrained.active)) {
-      flail('LegL', t * 0.85, amp * 0.9);
-      flail('LegR', t * 0.85 + Math.PI, amp * 0.9);
+      flail('LegL', t * 0.85, amp * 0.45);
+      flail('LegR', t * 0.85 + Math.PI, amp * 0.45);
       const legL = bones.LegL;
       const legR = bones.LegR;
       if (legL) legL.updateMatrixWorld(true);
       if (legR) legR.updateMatrixWorld(true);
-      flail('LegL_end', t * 1.25 + 0.4, amp);
-      flail('LegR_end', t * 1.25 + Math.PI + 0.4, amp);
+      flail('LegL_end', t * 1.25 + 0.4, amp * 0.55);
+      flail('LegR_end', t * 1.25 + Math.PI + 0.4, amp * 0.55);
     }
     m.model.updateMatrixWorld(true);
     m.model.traverse((obj) => {
       if (obj.isSkinnedMesh && obj.skeleton) obj.skeleton.update();
     });
+  }
+
+  /**
+   * How much the procedural arm flail runs. Zero keeps the animation clip
+   * (idle, walk, attack) untouched; only tied, falling and dead giants flail.
+   */
+  _armFlailAmp(m) {
+    if (!m || m.isUfo || !m.model) return 0;
+    if (m.dead) return m._rapierRag ? 0 : 0.6;
+    if (m.dropVelY != null) return 0.8;
+    if (m.carriedByUfo) return 0.35;
+    if (m.restrained && m.restrained.active) {
+      return 0.45 + Math.min(1, (m.hopHeight || 0) / 3) * 0.25;
+    }
+    return 0;
   }
 
   _applyRagdoll(m, dt, px, py, pz) {
@@ -1948,7 +1961,7 @@ export class MonsterManager {
       if (rag.legL2) this._stepLimb(rag.legL2, h, 22, 6);
       if (rag.legR2) this._stepLimb(rag.legR2, h, 22, 6);
     }
-    this._swingArms(m, 1);
+    this._swingArms(m, 0.7);
   }
 
   _applyActiveLean(m, dt, pullX, pullZ, strength) {
@@ -2104,7 +2117,7 @@ export class MonsterManager {
     if (!rag) return;
     m.strugglePhase += dt * 6.5;
     const air = Math.abs(m.deathVelY || 0) + Math.hypot(m.vel.x, m.vel.z);
-    const amp = THREE.MathUtils.clamp(0.45 + air / 14, 0.45, 1.7);
+    const amp = THREE.MathUtils.clamp(0.35 + air / 22, 0.35, 0.9);
     for (let i = 0; i < rag.parts.length; i++) {
       const part = rag.parts[i];
       if (part.name.indexOf('Arm') !== 0) continue;
@@ -2113,9 +2126,9 @@ export class MonsterManager {
       const phase = m.strugglePhase * 5.5 + sign * 1.4;
       part.rb.setAngvel(
         {
-          x: Math.sin(phase) * sign * 3.2 * amp * hand,
-          y: Math.cos(phase * 0.7) * sign * 1.1 * amp,
-          z: Math.cos(phase * 1.15) * 3.6 * amp * hand,
+          x: Math.sin(phase) * sign * 1.2 * amp * hand,
+          y: Math.cos(phase * 0.7) * sign * 0.45 * amp,
+          z: Math.cos(phase * 1.15) * 1.3 * amp * hand,
         },
         true
       );
@@ -2372,7 +2385,7 @@ export class MonsterManager {
             this._applyRagdoll(m, dt, m.vel.x * 0.35, -9.8, m.vel.z * 0.35);
           }
           const flying = Math.abs(m.deathVelY || 0) > 0.35 || m.pos.y > getTerrainHeight(m.pos.x, m.pos.z) + 1.5;
-          this._swingArms(m, flying ? 1.45 : 0.7);
+          if (!m._rapierRag) this._swingArms(m, flying ? 0.9 : 0.4);
         }
         const gone = m.isUfo ? m.exploded && m.deathTimer > 0.35 : m.deathTimer > 3.0;
         if (gone) {
@@ -2417,7 +2430,7 @@ export class MonsterManager {
           );
           this._haltClips(m);
           this._applyRagdoll(m, dt, m.vel.x, m.dropVelY * 0.15, m.vel.z);
-          this._swingArms(m, 1.35);
+          this._swingArms(m, 0.8);
           continue;
         } else {
           m.pos.y = groundY;

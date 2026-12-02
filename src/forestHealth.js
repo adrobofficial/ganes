@@ -12,7 +12,7 @@ export class ForestHealthSystem {
     // 10 mature trees ≈ 46%. About 35 mature trees ≈ 89%. 100% is a horizon.
     this.oxygenK = 16;
     this.baselineNormalMaxHealth = 0;
-    this.baseTreeMaxHealth = 15;
+    this.baseTreeMaxHealth = 22;
     this.wave = 1;
     this._oxygenRate = 0;
     this.currentNormalHpMult = 1.0;
@@ -141,7 +141,7 @@ export class ForestHealthSystem {
 
     let finalDamage = amount;
     if (!tree.isMainTree && (source === 'monster' || source === 'restraint')) {
-      finalDamage *= 1.45;
+      finalDamage *= 0.7;
     }
     if (modifiers) {
       if (source === 'monster' || source === 'restraint') {

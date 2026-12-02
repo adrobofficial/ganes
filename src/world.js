@@ -250,8 +250,8 @@ export class ForestWorld {
           rotY,
           height: targetHeight,
           trunkRadius,
-          maxHealth: 15,
-          health: 15,
+          maxHealth: 22,
+          health: 22,
           alive: true,
           hitFlashTimer: 0,
           destroyAnim: 0,
@@ -828,7 +828,7 @@ export class ForestWorld {
     const hpMult = modifiers ? modifiers.normalTreeHpMult * modifiers.saplingHpMult : 1;
     const treeHp = isAncientSeed
       ? Math.round(1200 * (modifiers ? modifiers.specialPowerMult : 1))
-      : Math.round(15 * hpMult);
+      : Math.round(22 * hpMult);
 
     const treeRecord = {
       id: this._nextTreeId++,
@@ -942,8 +942,8 @@ export class ForestWorld {
       }
     }
 
-    // ~28s from sapling to full size (Faster Growth upgrade still multiplies this)
-    const growSpeed = modifiers ? 0.034 * modifiers.treeGrowthSpeedMult : 0.034;
+    // ~21s from sapling to full size (Faster Growth upgrade still multiplies this)
+    const growSpeed = modifiers ? 0.045 * modifiers.treeGrowthSpeedMult : 0.045;
 
     // Animate growing, hit-shaking, or falling trees
     for (const tree of this.animatingTrees) {

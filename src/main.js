@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { createTerrain, getTerrainHeight } from './terrain.js';
-import { ForestHealthSystem } from './forestHealth.js?v=trees1';
-import { ForestWorld } from './world.js?v=grow1';
-import { MonsterManager } from './monsters.js?v=arms3';
+import { ForestHealthSystem } from './forestHealth.js?v=trees2';
+import { ForestWorld } from './world.js?v=grow2';
+import { MonsterManager } from './monsters.js?v=arms4';
 import { WebSystem } from './web.js?v=phys1';
 import { PlayerController } from './player.js';
 import { ThirdPersonCamera } from './camera.js';

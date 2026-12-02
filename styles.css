@@ -1637,18 +1637,18 @@ html, body {
   top: 50%;
   width: 0;
   height: 0;
-  border-left: 7px solid transparent;
-  border-right: 7px solid transparent;
-  border-bottom: 12px solid rgba(255, 91, 74, 0.85);
-  filter: drop-shadow(0 0 5px rgba(255, 91, 74, 0.45));
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+  border-bottom: 17px solid rgba(255, 72, 48, 0.98);
+  filter: drop-shadow(0 0 1px rgba(20, 6, 4, 0.75)) drop-shadow(0 0 7px rgba(255, 92, 74, 0.75));
   opacity: 0;
   transition: opacity 140ms linear;
   will-change: transform, opacity;
 }
 
 .offscreen-marker.bound {
-  border-bottom-color: rgba(255, 183, 3, 0.85);
-  filter: drop-shadow(0 0 5px rgba(255, 183, 3, 0.4));
+  border-bottom-color: rgba(255, 190, 20, 0.95);
+  filter: drop-shadow(0 0 1px rgba(20, 6, 4, 0.7)) drop-shadow(0 0 7px rgba(255, 183, 3, 0.6));
 }
 
 /* Loading screen: while assets stream in, only the title and progress show. */

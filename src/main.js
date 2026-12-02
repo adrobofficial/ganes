@@ -132,7 +132,7 @@ function updateOffscreenMarkers() {
     el.style.left = `${px.toFixed(1)}px`;
     el.style.top = `${py.toFixed(1)}px`;
     el.style.transform = `translate(-50%, -50%) rotate(${angle.toFixed(1)}deg)`;
-    el.style.opacity = bound ? '0.5' : '0.7';
+    el.style.opacity = bound ? '0.7' : '0.95';
   }
 
   for (const [id, el] of offscreenMarkers) {

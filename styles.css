@@ -1650,3 +1650,49 @@ html, body {
   border-bottom-color: rgba(255, 183, 3, 0.85);
   filter: drop-shadow(0 0 5px rgba(255, 183, 3, 0.4));
 }
+
+/* Loading screen: while assets stream in, only the title and progress show. */
+#overlay.is-loading #play-btn,
+#overlay.is-loading .overlay-controls {
+  display: none;
+}
+
+/* Small hint after loading: pointer lock needs one click. */
+#lock-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 24%;
+  transform: translateX(-50%);
+  z-index: 19;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(8, 14, 11, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.85);
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms linear;
+}
+
+#lock-hint.show {
+  opacity: 1;
+}
+
+/* Keep the in-game HUD out of the loading screen. */
+body.loading-ui #forest-hud,
+body.loading-ui #hud,
+body.loading-ui #minimap-wrap,
+body.loading-ui #controls-hint {
+  opacity: 0;
+}
+
+#forest-hud,
+#hud,
+#minimap-wrap,
+#controls-hint {
+  transition: opacity 260ms linear;
+}

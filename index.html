@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=death3" />
+  <link rel="stylesheet" href="styles.css?v=death4" />
   <script type="importmap">
     {
       "imports": {
@@ -18,7 +18,7 @@
     }
   </script>
 </head>
-<body>
+<body class="loading-ui">
   <canvas id="game-canvas"></canvas>
   <canvas id="speed-lines-canvas"></canvas>
 
@@ -125,8 +125,8 @@
     </div>
   </div>
 
-  <!-- Start / Pause Overlay -->
-  <div id="overlay">
+  <!-- Loading / Pause Overlay -->
+  <div id="overlay" class="overlay is-loading">
     <div class="overlay-card">
       <h1>GIANT FOREST<br /><span>WEB SWINGER</span></h1>
       <p id="overlay-subtitle">Loading forest &amp; character assets...</p>
@@ -145,6 +145,8 @@
     </div>
   </div>
 
+  <div id="lock-hint">Click to look around</div>
+
   <script>
     (function () {
       var sub = document.getElementById('overlay-subtitle');
@@ -161,6 +163,6 @@
       }, 10000);
     })();
   </script>
-  <script type="module" src="src/main.js?v=grow5"></script>
+  <script type="module" src="src/main.js?v=grow6"></script>
 </body>
 </html>

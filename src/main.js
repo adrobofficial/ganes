@@ -32,6 +32,7 @@ const playBtn = document.getElementById('play-btn');
 const deathScreenEl = document.getElementById('death-screen');
 const deathDetailEl = document.getElementById('death-detail');
 const deathRetryEl = document.getElementById('death-retry');
+const lockHintEl = document.getElementById('lock-hint');
 
 // Forest Health, Wave, Points & Ability UI
 const oxygenPctEl = document.getElementById('oxygen-pct');
@@ -719,13 +720,16 @@ document.addEventListener('pointerlockchange', () => {
   isPlaying = locked;
   if (locked) {
     overlayEl.classList.add('hidden');
+    lockHintEl.classList.remove('show');
   } else {
     resetInputs();
     if (webSystem.isAttached) webSystem.release();
+    lockHintEl.classList.remove('show');
     if (assetsReady && !gameOver && !rewardOpen) {
       overlaySubtitleEl.textContent = 'Paused — click below to jump back into the forest.';
       playBtn.textContent = 'RESUME';
       overlayEl.classList.remove('hidden');
+      overlayEl.setAttribute('aria-hidden', 'false');
     }
   }
 });
@@ -739,6 +743,15 @@ playBtn.addEventListener('click', () => {
   wildlife.unlockAudio();
   gameAudio.unlock();
   canvas.requestPointerLock();
+});
+
+// The game is already running after loading, so the first canvas click grabs
+// the pointer and unlocks audio instead of going through a start menu.
+canvas.addEventListener('click', () => {
+  if (!assetsReady || gameOver || rewardOpen) return;
+  wildlife.unlockAudio();
+  gameAudio.unlock();
+  if (document.pointerLockElement !== canvas) canvas.requestPointerLock();
 });
 
 deathRetryEl.addEventListener('click', () => {
@@ -773,11 +786,17 @@ async function init() {
 
     loadingBarEl.style.width = '100%';
     loadingWrapEl.classList.add('done');
-    overlaySubtitleEl.textContent =
-      'Keep the trees alive — they are your oxygen. Swing [LMB], tether monsters, plant trees [F].';
     playBtn.disabled = false;
     assetsReady = true;
     monsters.startFirstWaveCountdown();
+
+    // No start menu: drop straight into the world. Pointer lock still needs
+    // one click (browser rule), so show a small hint instead of a menu.
+    document.body.classList.remove('loading-ui');
+    overlayEl.classList.remove('is-loading');
+    overlayEl.classList.add('hidden');
+    overlayEl.setAttribute('aria-hidden', 'true');
+    lockHintEl.classList.add('show');
   } catch (err) {
     console.error('Failed to load game assets:', err);
     overlaySubtitleEl.textContent = `Load error: ${err?.message || err}`;

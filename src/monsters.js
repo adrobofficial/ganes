@@ -2200,17 +2200,6 @@ export class MonsterManager {
     this._activeRagdollCount = Math.max(0, this._activeRagdollCount - 1);
   }
 
-  _chunkMaterials() {
-    if (!this._chunkMats) {
-      this._chunkMats = [
-        new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 0.92 }),
-        new THREE.MeshStandardMaterial({ color: 0x446b3b, roughness: 0.88 }),
-        new THREE.MeshStandardMaterial({ color: 0xdfeed3, roughness: 0.6 }),
-      ];
-    }
-    return this._chunkMats;
-  }
-
   /**
    * The satisfying part of a clean bind: the ropes crack, the giant's shell
    * bursts into tumbling chunks and everything nearby is shoved away. The
@@ -2233,39 +2222,8 @@ export class MonsterManager {
     ring.position.y = 0.7;
     group.add(ring);
 
-    const mats = this._chunkMaterials();
-    const chunks = [];
-    const count = Math.round(12 + power * 9);
-    for (let i = 0; i < count; i++) {
-      const size = 0.8 + Math.random() * 1.9;
-      const piece = new THREE.Mesh(
-        new THREE.BoxGeometry(size, size * (0.5 + Math.random() * 0.7), size * (0.7 + Math.random() * 0.5)),
-        mats[i % mats.length]
-      );
-      piece.castShadow = true;
-      piece.position.set(
-        (Math.random() - 0.5) * 3.4,
-        2 + Math.random() * m.height * 0.45,
-        (Math.random() - 0.5) * 3.4
-      );
-      const ang = Math.atan2(dirZ, dirX) + (Math.random() - 0.5) * 2.3;
-      const spd = 12 + Math.random() * 22 + power * 12;
-      piece.userData.vel = new THREE.Vector3(
-        Math.cos(ang) * spd + dirX * 9,
-        10 + Math.random() * 18,
-        Math.sin(ang) * spd + dirZ * 9
-      );
-      piece.userData.spin = new THREE.Vector3(
-        (Math.random() - 0.5) * 9,
-        (Math.random() - 0.5) * 9,
-        (Math.random() - 0.5) * 9
-      );
-      group.add(piece);
-      chunks.push(piece);
-    }
-
     this.scene.add(group);
-    this._chunks.push({ group, ring, ringMat, chunks, life: 0, maxLife: 3.4 });
+    this._chunks.push({ group, ring, ringMat, chunks: [], life: 0, maxLife: 1.6 });
 
     // The released ropes shove every other giant away from the burst.
     const blast = 26 + power * 12;
@@ -2291,7 +2249,7 @@ export class MonsterManager {
       const c = this._chunks[i];
       c.life += dt;
       const t = c.life;
-      c.ring.scale.setScalar(1 + t * 15);
+      c.ring.scale.setScalar(1 + t * 6);
       c.ringMat.opacity = Math.max(0, 0.9 - t * 1.6);
       for (let k = 0; k < c.chunks.length; k++) {
         const piece = c.chunks[k];

@@ -1262,16 +1262,22 @@ html, body {
 }
 
 .reward-card {
+  --rarity: #b9c6d2;
+  position: relative;
   width: 280px;
-  min-height: 396px;
-  padding: 16px 18px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  min-height: 414px;
+  padding: 15px 18px 18px;
+  border: 1px solid color-mix(in srgb, var(--rarity) 32%, rgba(255, 255, 255, 0.07));
   border-radius: 20px;
-  background: linear-gradient(180deg, rgba(18, 24, 30, 0.74), rgba(9, 13, 18, 0.86));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--rarity) 13%, rgba(18, 24, 30, 0.78)),
+    rgba(9, 13, 18, 0.9) 62%
+  );
   color: #fff;
   text-align: center;
   cursor: pointer;
-  box-shadow: 0 22px 42px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow: 0 22px 42px rgba(0, 0, 0, 0.45), inset 0 0 40px color-mix(in srgb, var(--rarity) 8%, transparent);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1280,6 +1286,35 @@ html, body {
   transform: translateY(46px) rotateX(18deg) scale(0.92);
   animation: card-deal 0.55s cubic-bezier(0.16, 1.2, 0.3, 1) forwards;
   transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+/* Rarity drives the frame, the badge and the ambient tint of the card. */
+.reward-card.rarity-common {
+  --rarity: #b9c6d2;
+}
+
+.reward-card.rarity-rare {
+  --rarity: #5ec8ff;
+}
+
+.reward-card.rarity-epic {
+  --rarity: #c084fc;
+}
+
+.reward-card.rarity-legendary {
+  --rarity: #ffc85a;
+}
+
+.reward-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 26px;
+  right: 26px;
+  height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, transparent, var(--rarity), transparent);
+  opacity: 0.85;
 }
 
 .reward-art {
@@ -1297,18 +1332,48 @@ html, body {
 
 .reward-card:hover {
   transform: translateY(-10px) scale(1.03);
-  border-color: var(--card-accent, #ffd166);
-  background: linear-gradient(180deg, rgba(24, 32, 39, 0.82), rgba(11, 16, 21, 0.9));
-  box-shadow: 0 26px 48px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--card-accent, #ffd166) inset;
+  border-color: var(--rarity);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--rarity) 22%, rgba(24, 32, 39, 0.82)),
+    rgba(11, 16, 21, 0.92) 64%
+  );
+  box-shadow: 0 26px 48px rgba(0, 0, 0, 0.5), 0 0 0 1px color-mix(in srgb, var(--rarity) 45%, transparent) inset,
+    0 0 34px color-mix(in srgb, var(--rarity) 22%, transparent);
 }
 
 .reward-card:hover .reward-art {
-  filter: drop-shadow(0 18px 18px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 16px var(--card-accent, #ffd166));
+  filter: drop-shadow(0 18px 18px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 16px var(--rarity, #ffd166));
 }
 
-.reward-card.rarity-rare,
-.reward-card.rarity-legendary {
-  border-color: color-mix(in srgb, var(--card-accent, #ffd166) 45%, rgba(255, 255, 255, 0.1));
+.reward-card.rarity-epic .reward-art,
+.reward-card.rarity-legendary .reward-art {
+  filter: drop-shadow(0 14px 16px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 10px color-mix(in srgb, var(--rarity) 45%, transparent));
+}
+
+.reward-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 11px 4px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--rarity) 42%, transparent);
+  background: color-mix(in srgb, var(--rarity) 15%, rgba(6, 9, 13, 0.55));
+  color: var(--rarity);
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 2.2px;
+  text-transform: uppercase;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--rarity) 20%, transparent);
+}
+
+.reward-card.rarity-epic .reward-badge,
+.reward-card.rarity-legendary .reward-badge {
+  animation: badge-pulse 2.6s ease-in-out infinite;
+}
+
+@keyframes badge-pulse {
+  0%, 100% { box-shadow: 0 0 12px color-mix(in srgb, var(--rarity) 18%, transparent); }
+  50% { box-shadow: 0 0 22px color-mix(in srgb, var(--rarity) 40%, transparent); }
 }
 
 .reward-card.picked {
@@ -1431,7 +1496,7 @@ html, body {
 
   .reward-card {
     width: 214px;
-    min-height: 338px;
+    min-height: 356px;
     padding: 13px 13px 15px;
     gap: 4px;
   }

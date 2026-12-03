@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createTerrain, getTerrainHeight } from './terrain.js';
 import { ForestHealthSystem } from './forestHealth.js?v=trees2';
 import { ForestWorld } from './world.js?v=grow2';
-import { MonsterManager } from './monsters.js?v=arms4';
+import { MonsterManager } from './monsters.js?v=snap2';
 import { WebSystem } from './web.js?v=phys1';
 import { PlayerController } from './player.js';
 import { ThirdPersonCamera } from './camera.js';
@@ -13,8 +13,8 @@ import {
   POINT_REWARDS,
 } from './progression.js';
 import { Minimap } from './minimap.js';
-import { createMarsBiodome } from './biodome.js';
-import { GameAudio } from './audio.js?v=juice2';
+import { createMarsBiodome } from './biodome.js?v=dome2';
+import { GameAudio } from './audio.js?v=snap1';
 
 window.__gameModuleLoaded = true;
 
@@ -341,6 +341,7 @@ function openReward(wave) {
     btn.style.animationDelay = `${0.18 + index * 0.12}s`;
     btn.style.setProperty('--card-accent', card.accent);
     btn.innerHTML = `
+      <span class="reward-badge">${card.rarity.toUpperCase()}</span>
       <img class="reward-art" src="assets/icons/${card.id}.svg" alt="" />
       <span class="reward-cat">${card.category}</span>
       <span class="reward-name">${card.name}</span>
@@ -462,6 +463,14 @@ monsters.onUfoExploded = () => {
   }
   gameAudio.boom();
   thirdPersonCam.kick(1.4);
+};
+
+// Clean bind: the ropes let go all at once and the giant bursts into chunks.
+monsters.onSnapBurst = (m, power) => {
+  gameAudio.snapBurst(power);
+  webSystem.pulseSnap(m.pos.x, m.pos.y + m.height * 0.4, m.pos.z);
+  thirdPersonCam.kick(m.isStrong ? 1.1 + power * 0.4 : 0.45);
+  progression.awardPoints(POINT_REWARDS.cleanBind, 'Clean Bind');
 };
 
 monsters.onMonsterSubdued = (m) => {
@@ -607,15 +616,11 @@ function anchorTetheredMonster() {
     progression.recordRestraint();
   }
 
-  if (anchorInfo.type === 'tree') {
-    showAlert(
-      `Rope tied to a tree. It is still fighting. (${monster.tieCount} ropes)`,
-      'info',
-      2200
-    );
-  } else {
-    showAlert(`Staked to the ground. It is still fighting. (${monster.tieCount} ropes)`, 'info', 2000);
-  }
+  const need = monster.tiesNeeded || 2;
+  const missing = Math.max(0, need - monster.tieCount);
+  const ropeState = missing > 0 ? `Tie ${missing} more to wear it down.` : 'All ropes set — it is breaking.';
+  const where = anchorInfo.type === 'tree' ? 'Rope tied to a tree.' : 'Staked to the ground.';
+  showAlert(`${where} (${monster.tieCount}/${need} ropes) ${ropeState}`, 'info', 2200);
 }
 
 window.addEventListener('keydown', (e) => {

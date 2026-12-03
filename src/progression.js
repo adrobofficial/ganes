@@ -7,10 +7,20 @@ export const POINT_REWARDS = {
   defeatStrongMonster: 250,
   restrainMonster: 50,
   multiRestrainBonus: 150,
+  cleanBind: 75,
   saveTree: 75,
   defendMainTree: 300,
   plantTree: 25,
 };
+
+// Card rarity follows the level a pick would reach: the deeper you go into an
+// upgrade, the rarer (and shinier) the reward card.
+export function rarityForLevel(level) {
+  if (level >= 5) return 'legendary';
+  if (level >= 4) return 'epic';
+  if (level >= 3) return 'rare';
+  return 'common';
+}
 
 // Only the essence: one upgrade per core loop, two per category.
 // Every upgrade carries a short plain-language line, one gain chip and the
@@ -264,7 +274,7 @@ export class ProgressionSystem {
           statUnit: up.statUnit,
           accent: cat.accent,
           category: cat.name,
-          rarity: lv >= 3 ? 'rare' : 'common',
+          rarity: rarityForLevel(lv + 1),
           weight: lv >= 3 ? 2 : 5,
         });
       }
@@ -313,7 +323,7 @@ export class ProgressionSystem {
           levelLabel: 'MAX BONUS',
           accent: '#4ade80',
           category: 'Bonus',
-          rarity: 'rare',
+          rarity: 'legendary',
         },
         {
           kind: 'bonus',
@@ -326,7 +336,7 @@ export class ProgressionSystem {
           levelLabel: 'MAX BONUS',
           accent: '#fbbf24',
           category: 'Bonus',
-          rarity: 'rare',
+          rarity: 'legendary',
         },
         {
           kind: 'bonus',
@@ -338,7 +348,7 @@ export class ProgressionSystem {
           levelLabel: 'MAX BONUS',
           accent: '#a3e635',
           category: 'Bonus',
-          rarity: 'rare',
+          rarity: 'legendary',
         },
       ];
     }

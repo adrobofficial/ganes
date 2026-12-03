@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { getTerrainHeight } from './terrain.js';
+import { getTerrainHeight, HALF_WORLD } from './terrain.js';
 
-const DOME_RADIUS = 1240;
+// The dome hugs the playable arena: just past the far corners of the square,
+// so shrinking the world also shrinks its enclosing shell.
+const DOME_RADIUS = Math.round(HALF_WORLD * Math.SQRT2 + 140);
 
 function marsDuneHeight(x, z) {
   return (
@@ -58,6 +60,12 @@ function makeSkyTexture() {
 function makeExterior() {
   const size = 9800;
   const seg = 72;
+  // The rim of the arena follows the forest itself: the ground stays tucked
+  // under the plateau and the dunes only start just past its edge, so the
+  // smaller play area does not sit in a huge empty ring.
+  const rimSink = HALF_WORLD - 10;
+  const rimBlendStart = HALF_WORLD + 40;
+  const rimBlendEnd = HALF_WORLD + 150;
   const geo = new THREE.PlaneGeometry(size, size, seg, seg);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
@@ -74,9 +82,9 @@ function makeExterior() {
     const dist = Math.hypot(x, z);
     const forestY = getTerrainHeight(x, z);
     const dune = marsDuneHeight(x, z);
-    const blend = THREE.MathUtils.smoothstep(dist, 760, 980);
+    const blend = THREE.MathUtils.smoothstep(dist, rimBlendStart, rimBlendEnd);
     const y = THREE.MathUtils.lerp(forestY - 1.2, dune, blend);
-    pos.setY(i, dist < 660 ? -80 : y);
+    pos.setY(i, dist < rimSink ? -80 : y);
 
     const n = Math.sin(x * 0.004) * Math.cos(z * 0.0037) * 0.5 + 0.5;
     tmp.copy(rust);
@@ -240,7 +248,7 @@ export function createMarsBiodome(scene, renderer) {
     emissiveIntensity: 0.12,
   });
 
-  const ringHeights = [18, 420, 780];
+  const ringHeights = [18, DOME_RADIUS * 0.34, DOME_RADIUS * 0.6];
   for (let i = 0; i < ringHeights.length; i++) {
     const h = ringHeights[i];
     const ringR = Math.sqrt(Math.max(40, DOME_RADIUS * DOME_RADIUS - h * h));

@@ -282,6 +282,22 @@ export class GameAudio {
     });
   }
 
+  /**
+   * A bound giant bursting: the ropes crack, the trunk-thump hits, splinters
+   * spray. power 0.4-1.4 scales loudness and brightness.
+   */
+  snapBurst(power = 1) {
+    const p = clamp(power, 0.35, 1.5);
+    // rope crack: two quick highpass snaps
+    this._noise({ dur: 0.1, gain: 0.16 * p, filterFreq: 5200, filterTo: 2400, type: 'highpass' });
+    this._noise({ dur: 0.12, gain: 0.1 * p, filterFreq: 4200, filterTo: 1800, type: 'highpass', delay: 0.05 });
+    // body thump
+    this._tone({ type: 'sine', freq: 96, freqTo: 32, dur: 0.5, gain: 0.2 * p });
+    this._tone({ type: 'triangle', freq: 150, freqTo: 48, dur: 0.26, gain: 0.09 * p });
+    // splinters raining down
+    this._noise({ dur: 0.55, gain: 0.07 * p, filterFreq: 2400, filterTo: 600, type: 'bandpass', delay: 0.1 });
+  }
+
   // --- Score / progression -------------------------------------------------
 
   /** Points blip: pitch climbs with the combo ladder, loudness with the value. */

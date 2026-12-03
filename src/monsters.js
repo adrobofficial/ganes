@@ -50,7 +50,10 @@ export class MonsterManager {
     this.onPhase = null;
     this.onRopeBroken = null;
     this.onUfoExploded = null;
+    this.onSnapBurst = null;
     this._booms = [];
+    this._chunks = [];
+    this._chunkMats = null;
 
     this.phase = 'countdown';
     this.groups = [];
@@ -290,27 +293,30 @@ export class MonsterManager {
   }
 
   _threatCount() {
+    // Every giant that is still standing on the field counts, tied or not:
+    // the board cap is about what the player has to look at, not only about
+    // the ones still walking.
     let n = 0;
     for (let i = 0; i < this.monsters.length; i++) {
       const m = this.monsters[i];
       if (m.dead || m.downed) continue;
-      if (m.restrained.active && m.balance < 0.42) continue;
       n++;
     }
     return n;
   }
 
-  _threatCap() {
-    let cap = this.wave <= 2 ? 2 : this.wave <= 4 ? 3 : Math.min(5, 4);
-    const stats = this.healthSystem.getStats();
-    if (stats.oxygen < 0.34) cap += 1;
-    else if ((stats.biomass || 0) > (stats.initialTreeCount || 0) + 6) cap = Math.max(1, cap - 1);
-    const tied = this.getRestrainedCount();
-    if (tied >= 2) cap += 1;
-    return cap;
+  _threatCap(modifiers = null) {
+    // Concurrent giants on the field: 2 early, 3 in the middle, 4 from wave 5.
+    // It only widens with the Multi-Web slot count (one extra giant per two
+    // levels), so a player who can hold more also faces a bit more, and it
+    // never climbs above 6 no matter what.
+    let cap = this.wave <= 2 ? 2 : this.wave <= 4 ? 3 : 4;
+    const slots = modifiers && modifiers.maxRestrainedMonsters ? modifiers.maxRestrainedMonsters : 3;
+    cap += Math.floor(Math.max(0, slots - 3) / 2);
+    return Math.min(6, cap);
   }
 
-  _advanceEncounter(dt, playerPos) {
+  _advanceEncounter(dt, playerPos, modifiers = null) {
     if (this.waveState === 'clear') {
       this.clearTimer -= dt;
       if (this.clearTimer <= 0) {
@@ -322,7 +328,7 @@ export class MonsterManager {
     }
 
     this.encounterTime += dt;
-    const cap = this._threatCap();
+    const cap = this._threatCap(modifiers);
     while (this.groupCursor < this.groups.length) {
       const group = this.groups[this.groupCursor];
       if (group.at > this.encounterTime) break;
@@ -424,6 +430,9 @@ export class MonsterManager {
     const early = this.wave <= 2 ? 0.7 : this.wave === 3 ? 0.85 : 1;
     const waveScale = early * (1 + Math.max(0, this.wave - 3) * 0.16);
     const maxHp = 110 * cfg.hpMult * waveScale;
+    // Tough giants (the two heavy variants) need a third rope: two are not
+    // enough to wear them down, so Multi-Web earns its keep.
+    const tiesNeeded = cfg.hpMult >= 1.4 ? 3 : 2;
     const speed = (8.2 + Math.min(4.2, Math.max(0, this.wave - 2) * 0.4)) * cfg.spdMult * (this.wave <= 2 ? 0.94 : 1);
     const damage = 18 * cfg.dmgMult * early * (1 + Math.max(0, this.wave - 2) * 0.16);
 
@@ -451,12 +460,12 @@ export class MonsterManager {
       preferMainTree: Math.random() < 0.3,
       isStrong: idx >= 4,
       hasRewardedRestraint: false,
+      tiesNeeded,
       tetheredToPlayer: false,
       tetherRest: 0,
       tetherTension: 0,
       strugglePhase: Math.random() * Math.PI * 2,
       tieCount: 0,
-      tiesNeeded: idx >= 4 ? 3 : 2,
       balance: 1,
       restraintLevel: 0,
       downed: false,
@@ -703,7 +712,9 @@ export class MonsterManager {
       : monster.tetheredToPlayer
         ? `HELD · ${ropes}/${ropeNeed}`
         : ropes > 0
-          ? `${monster.restraintLevel > 0.72 ? 'BOUND' : 'STRAIN'} · ${ropes}/${ropeNeed}`
+          ? ropes < ropeNeed
+            ? `TIE ${ropeNeed - ropes} MORE · ${ropes}/${ropeNeed}`
+            : `${monster.restraintLevel > 0.72 ? 'BOUND' : 'STRAIN'} · ${ropes}/${ropeNeed}`
           : damaged
             ? `WEAKENED · ${ropeNeed} ROPES`
             : '';
@@ -1229,8 +1240,11 @@ export class MonsterManager {
     const restraint = (hold * (0.55 + 0.45 * spread) * grip) / (needed * (m.phys ? m.phys.mass : 1));
     m.restraintLevel = THREE.MathUtils.clamp(restraint, 0, 1.5);
     const enoughRopes = ropes.length >= (m.tiesNeeded || 2);
-    if (hold > 0.12) {
-      const baseRate = enoughRopes ? Math.max(0.28, restraint * 0.36) : 0.14 * Math.min(1, hold);
+    // Missing a rope only pins the giant in place: its HP does not budge until
+    // every required rope is on it, so a heavy monster cannot be cheesed with
+    // two ties.
+    if (hold > 0.12 && enoughRopes) {
+      const baseRate = Math.max(0.28, restraint * 0.36);
       const hpDrain = m.maxHealth * baseRate * grip * dt;
       m.health = Math.max(0, m.health - hpDrain);
     }
@@ -1239,6 +1253,11 @@ export class MonsterManager {
     if (!m.downed && m.health <= 0) {
       m.downed = true;
       m.finalTimer = 1.1;
+      // Every rope was set when it broke: the stored tension lets go at once.
+      if (enoughRopes) {
+        const dirLen = Math.hypot(ux, uz) || 1;
+        this._spawnSnapBurst(m, ux / dirLen, uz / dirLen, Math.min(1.4, ropes.length / 2.2));
+      }
     }
     if (m.downed) {
       m.finalTimer -= dt;
@@ -2181,6 +2200,130 @@ export class MonsterManager {
     this._activeRagdollCount = Math.max(0, this._activeRagdollCount - 1);
   }
 
+  _chunkMaterials() {
+    if (!this._chunkMats) {
+      this._chunkMats = [
+        new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 0.92 }),
+        new THREE.MeshStandardMaterial({ color: 0x446b3b, roughness: 0.88 }),
+        new THREE.MeshStandardMaterial({ color: 0xdfeed3, roughness: 0.6 }),
+      ];
+    }
+    return this._chunkMats;
+  }
+
+  /**
+   * The satisfying part of a clean bind: the ropes crack, the giant's shell
+   * bursts into tumbling chunks and everything nearby is shoved away. The
+   * chunks keep gravity, ground bounce and spin until they fade.
+   */
+  _spawnSnapBurst(m, dirX, dirZ, power) {
+    const groundY = getTerrainHeight(m.pos.x, m.pos.z);
+    const group = new THREE.Group();
+    group.position.set(m.pos.x, groundY, m.pos.z);
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xe8fff2,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.4, 3.0, 40), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.7;
+    group.add(ring);
+
+    const mats = this._chunkMaterials();
+    const chunks = [];
+    const count = Math.round(12 + power * 9);
+    for (let i = 0; i < count; i++) {
+      const size = 0.8 + Math.random() * 1.9;
+      const piece = new THREE.Mesh(
+        new THREE.BoxGeometry(size, size * (0.5 + Math.random() * 0.7), size * (0.7 + Math.random() * 0.5)),
+        mats[i % mats.length]
+      );
+      piece.castShadow = true;
+      piece.position.set(
+        (Math.random() - 0.5) * 3.4,
+        2 + Math.random() * m.height * 0.45,
+        (Math.random() - 0.5) * 3.4
+      );
+      const ang = Math.atan2(dirZ, dirX) + (Math.random() - 0.5) * 2.3;
+      const spd = 12 + Math.random() * 22 + power * 12;
+      piece.userData.vel = new THREE.Vector3(
+        Math.cos(ang) * spd + dirX * 9,
+        10 + Math.random() * 18,
+        Math.sin(ang) * spd + dirZ * 9
+      );
+      piece.userData.spin = new THREE.Vector3(
+        (Math.random() - 0.5) * 9,
+        (Math.random() - 0.5) * 9,
+        (Math.random() - 0.5) * 9
+      );
+      group.add(piece);
+      chunks.push(piece);
+    }
+
+    this.scene.add(group);
+    this._chunks.push({ group, ring, ringMat, chunks, life: 0, maxLife: 3.4 });
+
+    // The released ropes shove every other giant away from the burst.
+    const blast = 26 + power * 12;
+    for (let i = 0; i < this.monsters.length; i++) {
+      const other = this.monsters[i];
+      if (other === m || other.dead || other.downed) continue;
+      const dx = other.pos.x - m.pos.x;
+      const dz = other.pos.z - m.pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > blast || dist < 0.001) continue;
+      const falloff = 1 - dist / blast;
+      const shove = (10 + power * 15) * falloff;
+      other.vel.x += (dx / dist) * shove;
+      other.vel.z += (dz / dist) * shove;
+      other.attackCooldown = Math.max(other.attackCooldown || 0, 0.9 + falloff * 1.1);
+    }
+
+    if (this.onSnapBurst) this.onSnapBurst(m, power);
+  }
+
+  _updateChunks(dt) {
+    for (let i = this._chunks.length - 1; i >= 0; i--) {
+      const c = this._chunks[i];
+      c.life += dt;
+      const t = c.life;
+      c.ring.scale.setScalar(1 + t * 15);
+      c.ringMat.opacity = Math.max(0, 0.9 - t * 1.6);
+      for (let k = 0; k < c.chunks.length; k++) {
+        const piece = c.chunks[k];
+        const vel = piece.userData.vel;
+        vel.y -= 30 * dt;
+        piece.position.addScaledVector(vel, dt);
+        piece.rotation.x += piece.userData.spin.x * dt;
+        piece.rotation.y += piece.userData.spin.y * dt;
+        piece.rotation.z += piece.userData.spin.z * dt;
+        if (piece.position.y < 0.6) {
+          piece.position.y = 0.6;
+          vel.y *= -0.32;
+          vel.x *= 0.68;
+          vel.z *= 0.68;
+          piece.userData.spin.multiplyScalar(0.7);
+          if (Math.abs(vel.y) < 1.4) vel.y = 0;
+        }
+      }
+      const fade = Math.max(0, Math.min(1, (c.maxLife - t) / 0.7));
+      if (fade < 1) {
+        for (let k = 0; k < c.chunks.length; k++) c.chunks[k].scale.setScalar(fade);
+      }
+      if (t >= c.maxLife) {
+        this.scene.remove(c.group);
+        c.ring.geometry.dispose();
+        c.ringMat.dispose();
+        for (let k = 0; k < c.chunks.length; k++) c.chunks[k].geometry.dispose();
+        this._chunks.splice(i, 1);
+      }
+    }
+  }
+
   releaseRestraintsForTree(tree) {
     for (let i = 0; i < this.monsters.length; i++) {
       const m = this.monsters[i];
@@ -2338,9 +2481,10 @@ export class MonsterManager {
         this._beginNextWave();
       }
     } else if (this.waveState !== 'reward') {
-      this._advanceEncounter(dt, playerPos);
+      this._advanceEncounter(dt, playerPos, modifiers);
     }
     this._updateBooms(dt);
+    this._updateChunks(dt);
     if (this.rapierWorld && this._activeRagdollCount > 0) {
       this.rapierWorld.timestep = Math.min(0.05, Math.max(0.005, dt));
       this.rapierWorld.step();

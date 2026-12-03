@@ -430,9 +430,11 @@ export class MonsterManager {
     const early = this.wave <= 2 ? 0.7 : this.wave === 3 ? 0.85 : 1;
     const waveScale = early * (1 + Math.max(0, this.wave - 3) * 0.16);
     const maxHp = 110 * cfg.hpMult * waveScale;
-    // Tough giants (the two heavy variants) need a third rope: two are not
-    // enough to wear them down, so Multi-Web earns its keep.
-    const tiesNeeded = cfg.hpMult >= 1.4 ? 3 : 2;
+    // Tough giants (the two heavy variants) always need a third rope: two are
+    // not enough to wear them down, so Multi-Web earns its keep. On top of
+    // that, HP grows with the wave, so once a monster's HP climbs past the
+    // threshold it also takes three ropes — two can no longer wear it down.
+    const tiesNeeded = (cfg.hpMult >= 1.4 || maxHp >= 160) ? 3 : 2;
     const speed = (8.2 + Math.min(4.2, Math.max(0, this.wave - 2) * 0.4)) * cfg.spdMult * (this.wave <= 2 ? 0.94 : 1);
     const damage = 18 * cfg.dmgMult * early * (1 + Math.max(0, this.wave - 2) * 0.16);
 
@@ -1406,7 +1408,9 @@ export class MonsterManager {
     if (!monster || monster.dead) return null;
     if (!monster.restrained.ropes) monster.restrained.ropes = [];
     const ropes = monster.restrained.ropes;
-    const maxRopes = Math.max(2, monster.tiesNeeded || 2);
+    // Deep Bind lets the player stack extra ropes beyond the monster's
+    // required count, speeding up the subdue.
+    const maxRopes = Math.max(2, monster.tiesNeeded || 2) + (modifiers ? (modifiers.deepBindLevel || 0) : 0);
     if (ropes.length >= maxRopes) return null;
 
     const bone = stickLocal && stickLocal.local ? stickLocal.bone || null : null;

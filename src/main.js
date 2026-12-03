@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createTerrain, getTerrainHeight } from './terrain.js';
 import { ForestHealthSystem } from './forestHealth.js?v=trees2';
 import { ForestWorld } from './world.js?v=grow2';
-import { MonsterManager } from './monsters.js?v=snap3';
+import { MonsterManager } from './monsters.js?v=snap4';
 import { WebSystem } from './web.js?v=phys1';
 import { PlayerController } from './player.js';
 import { ThirdPersonCamera } from './camera.js';
@@ -11,7 +11,7 @@ import { WildlifeManager } from './animals.js';
 import {
   ProgressionSystem,
   POINT_REWARDS,
-} from './progression.js?v=fix1';
+} from './progression.js?v=fix2';
 import { Minimap } from './minimap.js';
 import { createMarsBiodome } from './biodome.js?v=dome2';
 import { GameAudio } from './audio.js?v=snap1';
@@ -582,7 +582,7 @@ function anchorTetheredMonster() {
   if (!alreadyTied && monsters.getRestrainedCount() >= restrainedCap(mods)) {
     monsters.setTetheredToPlayer(monster, false);
     webSystem.clearMonsterTether();
-    showAlert(`Max restrained limit (${restrainedCap(mods)})! Upgrade Multi-Web!`, 'warn', 2000);
+    showAlert(`Max restrained limit (${restrainedCap(mods)})!`, 'warn', 2000);
     return;
   }
 

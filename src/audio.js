@@ -97,11 +97,11 @@ export class GameAudio {
     // Wind follows the swing: louder and brighter the faster you move.
     if (this.windGain && this.windFilter) {
       const now = this.ctx.currentTime;
-      const wind = 0.045 + Math.min(0.2, speed * 0.0042);
+      const wind = 0.008 + Math.min(0.045, speed * 0.0011);
       this.windGain.gain.setTargetAtTime(wind, now, 0.18);
       this.windFilter.frequency.setTargetAtTime(360 + Math.min(1350, speed * 26), now, 0.18);
       if (this.rushGain) {
-        const rush = clamp((speed - 20) / 32, 0, 1) * 0.085;
+        const rush = clamp((speed - 20) / 32, 0, 1) * 0.035;
         this.rushGain.gain.setTargetAtTime(Math.max(0.0001, rush), now, 0.12);
       }
     }
@@ -436,7 +436,7 @@ export class GameAudio {
     windFilter.frequency.value = 380;
     windFilter.Q.value = 0.7;
     const windGain = this.ctx.createGain();
-    windGain.gain.value = 0.05;
+    windGain.gain.value = 0.008;
     wind.connect(windFilter);
     windFilter.connect(windGain);
     windGain.connect(this.master);

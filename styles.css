@@ -1211,6 +1211,8 @@ html, body {
   gap: 8px;
   background: rgba(8, 10, 14, 0.62);
   backdrop-filter: blur(8px);
+  overflow-y: auto;
+  padding: 24px 12px;
 }
 
 .reward-overlay.hidden {
@@ -1218,9 +1220,9 @@ html, body {
 }
 
 .reward-kicker {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 800;
-  letter-spacing: 5px;
+  letter-spacing: 5.5px;
   color: #7dff9c;
   opacity: 0;
   transform: translateY(10px);
@@ -1228,7 +1230,7 @@ html, body {
 
 .reward-title {
   margin: 0 0 18px;
-  font-size: 40px;
+  font-size: 44px;
   font-weight: 900;
   letter-spacing: 1px;
   color: #fff8e8;
@@ -1251,33 +1253,38 @@ html, body {
 
 .reward-cards {
   display: flex;
-  gap: 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
   align-items: stretch;
+  max-width: 100%;
+  padding: 0 16px;
 }
 
 .reward-card {
-  width: 240px;
-  min-height: 320px;
-  padding: 8px 12px 14px;
-  border: none;
-  border-radius: 0;
-  background: transparent;
+  width: 280px;
+  min-height: 396px;
+  padding: 16px 18px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(18, 24, 30, 0.74), rgba(9, 13, 18, 0.86));
   color: #fff;
   text-align: center;
   cursor: pointer;
-  box-shadow: none;
+  box-shadow: 0 22px 42px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   opacity: 0;
   transform: translateY(46px) rotateX(18deg) scale(0.92);
   animation: card-deal 0.55s cubic-bezier(0.16, 1.2, 0.3, 1) forwards;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
 }
 
 .reward-art {
-  width: 132px;
-  height: 132px;
+  width: 140px;
+  height: 140px;
   object-fit: contain;
   pointer-events: none;
   filter: drop-shadow(0 14px 16px rgba(0, 0, 0, 0.5));
@@ -1289,9 +1296,10 @@ html, body {
 }
 
 .reward-card:hover {
-  transform: translateY(-12px) scale(1.05);
-  border-color: transparent;
-  box-shadow: none;
+  transform: translateY(-10px) scale(1.03);
+  border-color: var(--card-accent, #ffd166);
+  background: linear-gradient(180deg, rgba(24, 32, 39, 0.82), rgba(11, 16, 21, 0.9));
+  box-shadow: 0 26px 48px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--card-accent, #ffd166) inset;
 }
 
 .reward-card:hover .reward-art {
@@ -1300,7 +1308,7 @@ html, body {
 
 .reward-card.rarity-rare,
 .reward-card.rarity-legendary {
-  background: transparent;
+  border-color: color-mix(in srgb, var(--card-accent, #ffd166) 45%, rgba(255, 255, 255, 0.1));
 }
 
 .reward-card.picked {
@@ -1320,30 +1328,139 @@ html, body {
 
 .reward-cat {
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.6px;
-  color: rgba(255, 255, 255, 0.55);
+  font-weight: 900;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--card-accent, #ffd166);
+  opacity: 0.85;
 }
 
 .reward-name {
-  font-size: 22px;
+  font-size: 23px;
   font-weight: 900;
-  line-height: 1.1;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+  line-height: 1.15;
+  letter-spacing: 0.2px;
+}
+
+.reward-desc {
+  min-height: 38px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.7);
 }
 
 .reward-effect {
   font-size: 14px;
   font-weight: 800;
-  color: #d7ffe0;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+  letter-spacing: 0.3px;
+  color: #e9ffef;
 }
 
-.reward-desc {
-  font-size: 13px;
-  line-height: 1.35;
-  color: rgba(255, 255, 255, 0.82);
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+.reward-stat {
+  width: 100%;
+  margin-top: 8px;
+  padding: 9px 12px 11px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(0, 0, 0, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.reward-stat-level {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 1.8px;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.reward-stat-values {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.reward-stat-values b {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.reward-stat-values b.next {
+  color: var(--card-accent, #7dff9c);
+}
+
+.reward-stat-values i {
+  font-style: normal;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.reward-pips {
+  display: flex;
+  gap: 5px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.reward-pip {
+  width: 24px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.reward-pip.on {
+  background: var(--card-accent, #7dff9c);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--card-accent, #7dff9c) 60%, transparent);
+}
+
+@media (max-width: 900px) {
+  .reward-title {
+    font-size: 30px;
+    margin-bottom: 14px;
+  }
+
+  .reward-kicker {
+    font-size: 11px;
+    letter-spacing: 3.5px;
+  }
+
+  .reward-card {
+    width: 214px;
+    min-height: 338px;
+    padding: 13px 13px 15px;
+    gap: 4px;
+  }
+
+  .reward-art {
+    width: 102px;
+    height: 102px;
+  }
+
+  .reward-name {
+    font-size: 18px;
+  }
+
+  .reward-desc {
+    min-height: 32px;
+    font-size: 12px;
+  }
+
+  .reward-effect {
+    font-size: 12.5px;
+  }
+
+  .reward-stat-values {
+    font-size: 14.5px;
+  }
+
+  .reward-pip {
+    width: 17px;
+  }
 }
 
 @keyframes card-deal {

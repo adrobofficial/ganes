@@ -14,7 +14,7 @@ import {
 } from './progression.js';
 import { Minimap } from './minimap.js';
 import { createMarsBiodome } from './biodome.js';
-import { GameAudio } from './audio.js?v=juice1';
+import { GameAudio } from './audio.js?v=juice2';
 
 window.__gameModuleLoaded = true;
 
@@ -292,6 +292,31 @@ function announceWave(wave, count) {
   announceTimer = setTimeout(() => waveAnnounceEl.classList.add('hidden'), 2600);
 }
 
+function formatStat(value) {
+  if (!Number.isFinite(value)) return '—';
+  if (Number.isInteger(value)) return String(value);
+  return value.toFixed(1).replace(/\.0$/, '');
+}
+
+// Shows exactly what the pick changes: the stat before the pick, then after.
+function rewardStatHtml(card) {
+  if (card.before == null || card.after == null) return '';
+  const unit = card.statUnit || '';
+  return `<span class="reward-stat">
+      <span class="reward-stat-level">${card.levelLabel}</span>
+      <span class="reward-stat-values"><b>${formatStat(card.before)}${unit}</b><i>→</i><b class="next">${formatStat(card.after)}${unit}</b></span>
+    </span>`;
+}
+
+function rewardPipsHtml(card) {
+  if (!card.maxLevel) return '';
+  const pips = [];
+  for (let i = 1; i <= card.maxLevel; i++) {
+    pips.push(`<span class="reward-pip${i <= card.level ? ' on' : ''}"></span>`);
+  }
+  return `<span class="reward-pips" aria-hidden="true">${pips.join('')}</span>`;
+}
+
 function openReward(wave) {
   const cards = progression.rollRewardCards(wave);
   if (!cards || cards.length === 0) {
@@ -317,10 +342,12 @@ function openReward(wave) {
     btn.style.setProperty('--card-accent', card.accent);
     btn.innerHTML = `
       <img class="reward-art" src="assets/icons/${card.id}.svg" alt="" />
-      <span class="reward-rarity">${card.levelLabel}</span>
+      <span class="reward-cat">${card.category}</span>
       <span class="reward-name">${card.name}</span>
-      <span class="reward-effect">${card.effect}</span>
       <span class="reward-desc">${card.desc}</span>
+      <span class="reward-effect">${card.effect}</span>
+      ${rewardStatHtml(card)}
+      ${rewardPipsHtml(card)}
     `;
     btn.addEventListener('click', () => pickReward(card, btn));
     btn.addEventListener('mouseenter', () => gameAudio.rewardHover());

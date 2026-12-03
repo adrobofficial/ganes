@@ -11,7 +11,7 @@ import { WildlifeManager } from './animals.js';
 import {
   ProgressionSystem,
   POINT_REWARDS,
-} from './progression.js';
+} from './progression.js?v=fix1';
 import { Minimap } from './minimap.js';
 import { createMarsBiodome } from './biodome.js?v=dome2';
 import { GameAudio } from './audio.js?v=snap1';

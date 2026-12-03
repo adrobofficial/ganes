@@ -37,7 +37,7 @@ export const UPGRADE_CATEGORIES = [
         desc: 'Grabbed monsters give in faster.',
         stat: (lv) => 100 + lv * 15,
         statUnit: '%',
-        effectLabel: (lv) => `+${lv * 15}% Subdue Speed`,
+        effectLabel: () => `+15% Subdue Speed`,
       },
       {
         id: 'multiWeb',
@@ -45,7 +45,7 @@ export const UPGRADE_CATEGORIES = [
         desc: 'Hold one more monster at once.',
         stat: (lv) => 3 + lv,
         statUnit: ' monsters',
-        effectLabel: (lv) => `${3 + lv} max restrained`,
+        effectLabel: () => `+1 Max Restrained`,
       },
     ],
   },
@@ -60,7 +60,7 @@ export const UPGRADE_CATEGORIES = [
         desc: 'Swing and fly through the forest faster.',
         stat: (lv) => 100 + [0, 5, 10, 15, 22, 30][lv],
         statUnit: '%',
-        effectLabel: (lv) => `+${[0, 5, 10, 15, 22, 30][lv]}% Max Speed`,
+        effectLabel: (lv) => `+${[5, 5, 5, 7, 8][Math.max(0, lv - 1)]}% Max Speed`,
       },
       {
         id: 'jumpPower',
@@ -68,7 +68,7 @@ export const UPGRADE_CATEGORIES = [
         desc: 'Jump and web-zip higher.',
         stat: (lv) => 100 + lv * 6,
         statUnit: '%',
-        effectLabel: (lv) => `+${lv * 6}% Jump Height`,
+        effectLabel: () => `+6% Jump Height`,
       },
     ],
   },
@@ -83,7 +83,7 @@ export const UPGRADE_CATEGORIES = [
         desc: 'Ordinary trees get more health.',
         stat: (lv) => 100 + lv * 10,
         statUnit: '%',
-        effectLabel: (lv) => `+${lv * 10}% Tree HP`,
+        effectLabel: () => `+10% Tree HP`,
       },
       {
         id: 'treeRegen',
@@ -91,7 +91,7 @@ export const UPGRADE_CATEGORIES = [
         desc: 'Damaged trees heal on their own.',
         stat: (lv) => lv * 0.9,
         statUnit: ' HP/s',
-        effectLabel: (lv) => `+${(lv * 0.9).toFixed(1)} HP/s`,
+        effectLabel: () => `+0.9 HP/s`,
       },
     ],
   },
@@ -106,7 +106,11 @@ export const UPGRADE_CATEGORIES = [
         desc: 'Plant again sooner.',
         stat: (lv) => Math.max(3.6, 7.0 - lv * 0.7),
         statUnit: 's',
-        effectLabel: (lv) => `-${(lv * 0.7).toFixed(1)}s Cooldown`,
+        effectLabel: (lv) => {
+          const a = Math.max(3.6, 7.0 - (lv - 1) * 0.7);
+          const b = Math.max(3.6, 7.0 - lv * 0.7);
+          return `-${(a - b).toFixed(1)}s Cooldown`;
+        },
       },
       {
         id: 'plantingRange',
@@ -114,7 +118,7 @@ export const UPGRADE_CATEGORIES = [
         desc: 'Plant trees farther away.',
         stat: (lv) => 10 + lv * 1.4,
         statUnit: 'm',
-        effectLabel: (lv) => `+${(lv * 1.4).toFixed(1)}m Range`,
+        effectLabel: () => `+1.4m Range`,
       },
     ],
   },

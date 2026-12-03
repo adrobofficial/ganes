@@ -9,8 +9,8 @@ export class ForestHealthSystem {
     this.mainTree = null;
     this.trees = [];
     this.initialTreeCount = 0;
-    // 10 mature trees ≈ 46%. About 35 mature trees ≈ 89%. 100% is a horizon.
-    this.oxygenK = 16;
+    // 10 mature trees ≈ 51%. About 30 mature trees ≈ 88%. 100% is a horizon.
+    this.oxygenK = 14;
     this.baselineNormalMaxHealth = 0;
     this.baseTreeMaxHealth = 22;
     this.wave = 1;
@@ -79,8 +79,12 @@ export class ForestHealthSystem {
     }
   }
 
+  /**
+   * Mature trees needed to stop the oxygen leak. Starts at 8 (the forest
+   * opens with 10), then +2 per wave, capped at 26 so late waves stay fair.
+   */
   treesNeeded() {
-    return 10 + (Math.max(1, this.wave) - 1) * 4;
+    return Math.min(26, 8 + (Math.max(1, this.wave) - 1) * 2);
   }
 
   /**
@@ -93,7 +97,7 @@ export class ForestHealthSystem {
     if (this.displayedOxygen < 0) this.displayedOxygen = Math.max(0.58, this.targetOxygen);
     const needed = this.treesNeeded();
     const supply = needed > 0 ? (this._biomass || 0) / needed : 0;
-    const leak = 0.02 + this.wave * 0.004;
+    const leak = 0.018 + this.wave * 0.003;
     this._oxygenRate = (supply - 1) * leak;
     this.displayedOxygen = Math.max(0, Math.min(1, this.displayedOxygen + this._oxygenRate * dt));
 

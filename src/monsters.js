@@ -238,7 +238,8 @@ export class MonsterManager {
   _waveBudget(wave) {
     if (wave <= 2) return wave + 1;
     if (wave <= 4) return 2 + wave;
-    return 4 + (wave - 4) * 3;
+    // Gentler late ramp: 6, 8, 10, 12... rather than 7, 10, 13...
+    return 4 + (wave - 4) * 2;
   }
 
   _notePhase(phase) {
@@ -696,16 +697,15 @@ export class MonsterManager {
 
     const ropes = monster.restrained && monster.restrained.ropes ? monster.restrained.ropes.length : 0;
     const damaged = monster.health < monster.maxHealth * 0.99;
+    const ropeNeed = Math.max(2, monster.tiesNeeded || 2);
     const label = monster.downed
       ? 'FALLING'
       : monster.tetheredToPlayer
-        ? 'HELD'
+        ? `HELD · ${ropes}/${ropeNeed}`
         : ropes > 0
-          ? monster.restraintLevel > 0.72
-            ? 'BOUND'
-            : 'STRAIN'
+          ? `${monster.restraintLevel > 0.72 ? 'BOUND' : 'STRAIN'} · ${ropes}/${ropeNeed}`
           : damaged
-            ? 'WEAKENED'
+            ? `WEAKENED · ${ropeNeed} ROPES`
             : '';
     ctx.font = '800 22px Outfit, sans-serif';
     ctx.textAlign = 'center';
@@ -767,7 +767,7 @@ export class MonsterManager {
     if (!m.hpSprite) return;
     this._syncHealth(m);
     const ropes = m.restrained && m.restrained.ropes ? m.restrained.ropes.length : 0;
-    const sig = `${Math.round(m.health)}|${(m.ropeHeat || 0).toFixed(2)}|${m.downed ? 1 : 0}|${m.tetheredToPlayer ? 1 : 0}|${ropes}`;
+    const sig = `${Math.round(m.health)}|${(m.ropeHeat || 0).toFixed(2)}|${m.downed ? 1 : 0}|${m.tetheredToPlayer ? 1 : 0}|${ropes}|${m.restraintLevel ? 1 : 0}`;
     if (sig !== m.hudSig) {
       m.hudSig = sig;
       this._drawHpBar(m);

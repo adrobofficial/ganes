@@ -1276,11 +1276,16 @@ html, body {
 }
 
 .reward-art {
-  width: 176px;
-  height: 176px;
+  width: 132px;
+  height: 132px;
   object-fit: contain;
   pointer-events: none;
   filter: drop-shadow(0 14px 16px rgba(0, 0, 0, 0.5));
+  transition: transform 0.2s ease;
+}
+
+.reward-card:hover .reward-art {
+  transform: translateY(-2px) scale(1.06);
 }
 
 .reward-card:hover {
@@ -1743,4 +1748,282 @@ body.loading-ui #controls-hint {
     opacity: 0.45;
     box-shadow: 0 0 12px rgba(163, 230, 53, 0.6);
   }
+}
+
+/* ==========================================================================
+   HUD pass: fewer, tidier clusters.
+   top center   – wave + oxygen + tree quota in one card
+   bottom left  – minimap
+   bottom center– control legend, one slim line
+   bottom right – speed readout
+   ========================================================================== */
+
+#forest-hud {
+  top: 18px;
+  width: min(400px, 94vw);
+  padding: 10px 14px 9px;
+  border-radius: 14px;
+}
+
+.forest-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 7px;
+}
+
+/* The wave readout now lives inside the top card. */
+#wave-panel {
+  position: static;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+#wave-panel .wave-badge {
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+#wave-panel .wave-detail {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#forest-hud .forest-header {
+  justify-content: flex-end;
+  gap: 7px;
+  margin: 0;
+}
+
+#forest-hud .forest-title {
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+#forest-hud .forest-pct {
+  font-size: 15px;
+  line-height: 1;
+}
+
+#forest-hud .forest-bar-track {
+  height: 9px;
+}
+
+.tree-quota {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px 8px;
+  margin-top: 7px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(163, 230, 53, 0.07);
+  border-color: rgba(190, 242, 100, 0.18);
+}
+
+.tree-stat {
+  min-width: 0;
+  gap: 0;
+}
+
+.tree-stat-label {
+  margin-bottom: 2px;
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+}
+
+#tree-have,
+#tree-need,
+#tree-grow,
+#plant-cool-num {
+  font-size: 17px;
+  line-height: 1.05;
+}
+
+.tree-quota-copy {
+  grid-column: 1 / -1;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+}
+
+#tree-quota-status {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.66);
+}
+
+.plant-prompt {
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.plant-key {
+  width: 19px;
+  height: 19px;
+  border-radius: 5px;
+  font-size: 11px;
+}
+
+.plant-copy {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+.forest-substats {
+  justify-content: flex-start;
+  margin-top: 5px;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.alert-banner {
+  margin-top: 6px;
+  padding: 4px 8px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+/* Minimap: a little smaller, quiet border, legend on one line. */
+#minimap-wrap {
+  left: 18px;
+  bottom: 18px;
+  gap: 3px;
+  padding: 6px 6px 5px;
+  border-radius: 12px;
+}
+
+#minimap-canvas {
+  width: 156px;
+  height: 156px;
+  border-radius: 6px;
+}
+
+.minimap-legend {
+  gap: 8px;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.minimap-legend .dot {
+  width: 6px;
+  height: 6px;
+  margin-right: 3px;
+}
+
+/* Controls: one slim line across the bottom, out of the play area. */
+#controls-hint {
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  width: max-content;
+  flex-wrap: nowrap;
+  gap: 3px;
+  padding: 5px;
+  max-width: calc(100vw - 400px);
+  overflow: hidden;
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  border-radius: 11px;
+  opacity: 0.85;
+}
+
+#controls-hint span {
+  white-space: nowrap;
+  padding: 3px 7px;
+  border-radius: 999px;
+}
+
+/* Speed readout: smaller, same corner. */
+#hud {
+  right: 18px;
+  bottom: 18px;
+  padding: 8px 13px 9px;
+  border-radius: 14px;
+}
+
+#speed-value {
+  font-size: 34px;
+  letter-spacing: -0.5px;
+}
+
+.hud-unit {
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+}
+
+.hud-status {
+  margin-top: 3px;
+  padding: 2px 7px;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+}
+
+#hud .hud-plant {
+  margin-top: 2px;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+#hud .hud-tether {
+  margin-top: 3px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: rgba(215, 255, 224, 0.78);
+}
+
+#hud .hud-tether.full {
+  color: #ffd166;
+}
+
+/* Toasts sit above the control legend so the upper play field stays clear. */
+#toast-stack {
+  top: auto;
+  bottom: 58px;
+  width: min(380px, 80vw);
+}
+
+.dopamine-toast {
+  padding: 8px 14px;
+  font-size: 11.5px;
+}
+
+@media (max-width: 1180px) {
+  #controls-hint {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100vw - 400px);
+    row-gap: 3px;
+  }
+  #toast-stack { bottom: 22px; }
+}
+
+@media (max-width: 820px) {
+  #controls-hint { display: none; }
+}
+
+@media (max-width: 720px) {
+  #minimap-wrap { transform: scale(0.86); transform-origin: bottom left; }
+  #hud { transform: scale(0.9); transform-origin: bottom right; }
 }

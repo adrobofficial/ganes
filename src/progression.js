@@ -12,6 +12,7 @@ export const POINT_REWARDS = {
   plantTree: 25,
 };
 
+// Only the essence: one upgrade per core loop, two per category.
 export const UPGRADE_CATEGORIES = [
   {
     id: 'webMastery',
@@ -21,26 +22,14 @@ export const UPGRADE_CATEGORIES = [
       {
         id: 'webStrength',
         name: 'Web Strength',
-        desc: 'Subdues restrained monsters faster and improves restraint grip.',
+        desc: 'Subdues restrained monsters faster.',
         effectLabel: (lv) => `+${lv * 15}% Subdue Speed`,
       },
       {
         id: 'multiWeb',
         name: 'Multi-Web',
-        desc: 'How many monsters you can restrain at once. Starts at 2.',
-        effectLabel: (lv) => `${2 + lv} max restrained`,
-      },
-      {
-        id: 'webRange',
-        name: 'Web Range',
-        desc: 'Increases maximum web shooting distance.',
-        effectLabel: (lv) => `+${lv * 14} Range`,
-      },
-      {
-        id: 'webReload',
-        name: 'Web Reload Speed',
-        desc: 'Reduces delay between consecutive web shots.',
-        effectLabel: (lv) => `-${lv * 14}% Cooldown`,
+        desc: 'Restrain more monsters at once. Starts at 3.',
+        effectLabel: (lv) => `${3 + lv} max restrained`,
       },
     ],
   },
@@ -54,12 +43,6 @@ export const UPGRADE_CATEGORIES = [
         name: 'Swing Speed',
         desc: 'Increases maximum web-swinging and aerial speed.',
         effectLabel: (lv) => `+${[0, 5, 10, 15, 22, 30][lv]}% Max Speed`,
-      },
-      {
-        id: 'airControl',
-        name: 'Air Control',
-        desc: 'Improves steering responsiveness while airborne and swinging.',
-        effectLabel: (lv) => `+${lv * 12}% Air Steer`,
       },
       {
         id: 'jumpPower',
@@ -76,40 +59,15 @@ export const UPGRADE_CATEGORIES = [
     upgrades: [
       {
         id: 'normalTreeHealth',
-        name: 'Normal Tree Health',
-        desc: 'Increases maximum health of all ordinary forest trees.',
+        name: 'Tree Health',
+        desc: 'All ordinary forest trees gain maximum health.',
         effectLabel: (lv) => `+${lv * 10}% Tree HP`,
       },
       {
         id: 'treeRegen',
         name: 'Tree Regeneration',
-        desc: 'Damaged living trees slowly regenerate health over time.',
+        desc: 'Damaged living trees slowly heal over time.',
         effectLabel: (lv) => `+${(lv * 0.9).toFixed(1)} HP/s`,
-      },
-      {
-        id: 'treeResistance',
-        name: 'Tree Resistance',
-        desc: 'Reduces monster melee damage against ordinary trees.',
-        effectLabel: (lv) => `-${lv * 7}% Monster Dmg`,
-      },
-    ],
-  },
-  {
-    id: 'power',
-    name: 'Power',
-    accent: '#fbbf24',
-    upgrades: [
-      {
-        id: 'webPull',
-        name: 'Stronger Web Pull',
-        desc: 'Pulls tethered monsters toward you and deals impact stun.',
-        effectLabel: (lv) => `+${lv * 20}% Pull Force`,
-      },
-      {
-        id: 'heavyRestraint',
-        name: 'Heavy Monster Restraint',
-        desc: 'Restrains large & boss monsters much more effectively.',
-        effectLabel: (lv) => `+${lv * 18}% Heavy Grip`,
       },
     ],
   },
@@ -127,14 +85,8 @@ export const UPGRADE_CATEGORIES = [
       {
         id: 'plantingRange',
         name: 'Planting Range',
-        desc: 'Increases how far ahead you can plant new trees.',
+        desc: 'Lets you plant trees farther ahead.',
         effectLabel: (lv) => `+${(lv * 1.4).toFixed(1)}m Range`,
-      },
-      {
-        id: 'strongerSaplings',
-        name: 'Stronger Saplings',
-        desc: 'Newly planted trees start with bonus maximum health.',
-        effectLabel: (lv) => `+${lv * 15}% Sapling HP`,
       },
     ],
   },
@@ -330,7 +282,7 @@ export class ProgressionSystem {
       return [
         {
           kind: 'bonus',
-          id: 'treeRegen',
+          id: 'blessing',
           bonusType: 'healTrees',
           name: 'Forest Blessing',
           desc: 'All upgrades maxed! Restores 35% HP to all living trees.',
@@ -342,7 +294,7 @@ export class ProgressionSystem {
         },
         {
           kind: 'bonus',
-          id: 'specialPower',
+          id: 'valor',
           bonusType: 'points',
           pointsAmount: bonusPts,
           name: 'Guardian Valor',
@@ -355,7 +307,7 @@ export class ProgressionSystem {
         },
         {
           kind: 'bonus',
-          id: 'fasterPlanting',
+          id: 'saplingRush',
           bonusType: 'resetPlantCooldown',
           name: 'Swift Saplings',
           desc: 'All upgrades maxed! Resets planting cooldown and heals the Main Tree.',
@@ -393,7 +345,7 @@ export class ProgressionSystem {
     return {
       maxWebRange: 108 + (u.webRange || 0) * 14,
       webShootCooldown: Math.max(0.06, 0.32 * (1 - (u.webReload || 0) * 0.14)),
-      maxRestrainedMonsters: 2 + (u.multiWeb || 0),
+      maxRestrainedMonsters: 3 + (u.multiWeb || 0),
       subdueSpeedMult: 1 + (u.webStrength || 0) * 0.15,
       heavySubdueMult: 1 + (u.heavyRestraint || 0) * 0.18,
       treeStrainMult: 1,
@@ -412,8 +364,8 @@ export class ProgressionSystem {
       struggleMult: 1,
       specialPowerMult: spMult,
       plantCostMult: 1,
-      plantCooldown: Math.max(4.2, 8.5 - (u.fasterPlanting || 0) * 0.7),
-      plantRange: 8.5 + (u.plantingRange || 0) * 1.4,
+      plantCooldown: Math.max(3.6, 7.0 - (u.fasterPlanting || 0) * 0.7),
+      plantRange: 10 + (u.plantingRange || 0) * 1.4,
       saplingHpMult: 1 + (u.strongerSaplings || 0) * 0.15,
       saplingSlow: 0,
       natureShieldActive: this.natureShieldTimer > 0,

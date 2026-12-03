@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
-export const WORLD_SIZE = 1360;
+// Playable arena is a square: this is its side length in world units.
+export const WORLD_SIZE = 680;
 export const HALF_WORLD = WORLD_SIZE * 0.5;
 
 /**

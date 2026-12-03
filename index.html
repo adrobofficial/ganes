@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=death6" />
+  <link rel="stylesheet" href="styles.css?v=hud5" />
   <script type="importmap">
     {
       "imports": {
@@ -22,10 +22,17 @@
   <canvas id="game-canvas"></canvas>
   <canvas id="speed-lines-canvas"></canvas>
 
+  <!-- One top status card: wave, oxygen and tree quota -->
   <div id="forest-hud">
-    <div class="forest-header">
-      <span class="forest-title">OXYGEN</span>
-      <span id="oxygen-pct" class="forest-pct">100%</span>
+    <div class="forest-top">
+      <div id="wave-panel">
+        <span class="wave-badge" id="wave-number">WAVE 1</span>
+        <span class="wave-detail" id="wave-detail">Starting in 5s...</span>
+      </div>
+      <div class="forest-header">
+        <span class="forest-title">OXYGEN</span>
+        <span id="oxygen-pct" class="forest-pct">100%</span>
+      </div>
     </div>
     <div id="oxygen-track" class="forest-bar-track">
       <div id="oxygen-ghost" class="oxygen-ghost"></div>
@@ -49,7 +56,7 @@
         <span id="plant-cool-num">0.0</span>
       </div>
       <div class="tree-quota-copy">
-        <span id="tree-quota-status">12 trees needed to level up</span>
+        <span id="tree-quota-status">8 mature trees hold the air</span>
       </div>
     </div>
     <div id="plant-prompt" class="plant-prompt hidden">
@@ -66,11 +73,6 @@
   <div id="toast-stack" aria-live="polite"></div>
   <div id="boom-callout" class="boom-callout" aria-hidden="true">BOOM</div>
 
-  <!-- Top-Left Wave Panel -->
-  <div id="wave-panel">
-    <div class="wave-badge" id="wave-number">WAVE 1</div>
-    <div class="wave-detail" id="wave-detail">Starting in 5s...</div>
-  </div>
 
   <div id="wave-announce" class="wave-announce hidden" aria-hidden="true">
     <div class="wave-announce-burst"></div>
@@ -107,16 +109,16 @@
       <span class="hud-unit">KM/H</span>
     </div>
     <div id="swing-status" class="hud-status">READY</div>
+    <div id="tether-status" class="hud-tether">TETHERS 0/3</div>
     <div id="plant-status" class="hud-plant">F: PLANT TREE</div>
   </div>
 
   <div id="controls-hint">
-    <span><b>WASD</b> Move / Steer</span>
+    <span><b>WASD</b> Move</span>
     <span><b>SPACE</b> Jump</span>
-    <span><b>LMB</b> Swing / Tether Monster</span>
-    <span><b>F</b> Plant Tree</span>
-    <span><b>1-4</b> Legendaries</span>
-    <span><b>SHIFT</b> Boost / Sprint</span>
+    <span><b>LMB</b> Swing / Tether</span>
+    <span><b>F</b> Plant</span>
+    <span><b>SHIFT</b> Boost</span>
     <span><b>ESC</b> Pause</span>
   </div>
 
@@ -167,6 +169,6 @@
       }, 10000);
     })();
   </script>
-  <script type="module" src="src/main.js?v=grow10"></script>
+  <script type="module" src="src/main.js?v=grow12"></script>
 </body>
 </html>

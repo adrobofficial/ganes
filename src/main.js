@@ -14,7 +14,7 @@ import {
 } from './progression.js';
 import { Minimap } from './minimap.js';
 import { createMarsBiodome } from './biodome.js';
-import { GameAudio } from './audio.js?v=chime2';
+import { GameAudio } from './audio.js?v=juice1';
 
 window.__gameModuleLoaded = true;
 
@@ -24,6 +24,7 @@ const crosshairEl = document.getElementById('crosshair');
 const speedValueEl = document.getElementById('speed-value');
 const swingStatusEl = document.getElementById('swing-status');
 const plantStatusEl = document.getElementById('plant-status');
+const tetherStatusEl = document.getElementById('tether-status');
 const overlayEl = document.getElementById('overlay');
 const overlaySubtitleEl = document.getElementById('overlay-subtitle');
 const loadingWrapEl = document.getElementById('loading-wrap');
@@ -252,6 +253,7 @@ function canAffordPlant() {
 // Alert toasts
 const toastStackEl = document.getElementById('toast-stack');
 function showAlert(msg, type = 'warn', duration = 2200) {
+  gameAudio.alert(type);
   if (!toastStackEl) return;
   const toast = document.createElement('div');
   toast.className = `dopamine-toast ${type === 'info' ? 'good' : 'bad'}`;
@@ -267,6 +269,13 @@ function showAlert(msg, type = 'warn', duration = 2200) {
 
 progression.onMilestone = (msg) => {
   showAlert(msg, 'info', 4200);
+};
+
+// Every award gets an audible reward: the blip climbs with the combo ladder
+// and a small fanfare marks each new combo step.
+progression.onPointsEarned = (total, _reason, _mult, comboCount) => {
+  gameAudio.points(total, comboCount);
+  if (comboCount >= 2) gameAudio.combo(comboCount);
 };
 
 function announceWave(wave, count) {
@@ -307,18 +316,20 @@ function openReward(wave) {
     btn.style.animationDelay = `${0.18 + index * 0.12}s`;
     btn.style.setProperty('--card-accent', card.accent);
     btn.innerHTML = `
-      <img class="reward-art" src="assets/cards/${card.id}.png" alt="" />
+      <img class="reward-art" src="assets/icons/${card.id}.svg" alt="" />
       <span class="reward-rarity">${card.levelLabel}</span>
       <span class="reward-name">${card.name}</span>
       <span class="reward-effect">${card.effect}</span>
       <span class="reward-desc">${card.desc}</span>
     `;
     btn.addEventListener('click', () => pickReward(card, btn));
+    btn.addEventListener('mouseenter', () => gameAudio.rewardHover());
     rewardCardsEl.appendChild(btn);
   });
 
   rewardOverlayEl.classList.remove('hidden');
   requestAnimationFrame(() => rewardOverlayEl.classList.add('show'));
+  gameAudio.rewardOpen();
 }
 
 function pickReward(card, btn) {
@@ -348,7 +359,7 @@ function pickReward(card, btn) {
       }
     }
   }
-  gameAudio.reward();
+  gameAudio.rewardPick();
   healthSystem.applyTreeHealthUpgrade(progression.getModifiers().normalTreeHpMult);
   btn.classList.add('picked');
   rewardCardsEl.querySelectorAll('.reward-card').forEach((el) => {
@@ -411,6 +422,7 @@ monsters.onWaveStarted = (wave, count) => {
 
 monsters.onWaveCleared = (wave) => {
   progression.completeWave(wave);
+  gameAudio.waveCleared();
   openReward(wave);
 };
 
@@ -426,7 +438,7 @@ monsters.onUfoExploded = () => {
 };
 
 monsters.onMonsterSubdued = (m) => {
-  gameAudio.monsterDown();
+  gameAudio.monsterDown(progression.comboCount);
   const pts = m.isStrong ? POINT_REWARDS.defeatStrongMonster : POINT_REWARDS.defeatNormalMonster;
   progression.awardPoints(pts, m.isStrong ? 'Strong Monster Defeated' : 'Monster Defeated');
   if (m.targetTree && m.targetTree.alive && m.targetTree.health < m.targetTree.maxHealth * 0.55) {
@@ -454,7 +466,7 @@ function showDeathScreen(detail) {
   deathScreenEl.classList.remove('hidden');
   deathScreenEl.setAttribute('aria-hidden', 'false');
   if (document.pointerLockElement) document.exitPointerLock();
-  gameAudio.oxygenWarn();
+  gameAudio.death();
 }
 
 healthSystem.onForestCollapsed = () => {
@@ -550,7 +562,7 @@ function anchorTetheredMonster() {
   if (!rope) {
     monsters.setTetheredToPlayer(monster, false);
     webSystem.clearMonsterTether();
-    showAlert('This monster already has 4 ropes!', 'warn', 1600);
+    showAlert(`This one already has all ${monster.tiesNeeded || 2} ropes!`, 'warn', 1600);
     return;
   }
   if (!rope.justAdded) {
@@ -702,6 +714,7 @@ window.addEventListener('mousedown', (e) => {
     player.onWebAttach(camera);
     webShotCooldownTimer = mods.webShootCooldown * 0.5;
     gameAudio.webShot();
+    gameAudio.webAttach();
   }
 });
 
@@ -744,6 +757,7 @@ playBtn.addEventListener('click', () => {
   }
   wildlife.unlockAudio();
   gameAudio.unlock();
+  gameAudio.uiClick();
   canvas.requestPointerLock();
 });
 
@@ -808,7 +822,7 @@ async function init() {
 
 let lastCountdownSec = -1;
 
-function updateHUD() {
+function updateHUD(mods) {
   const stats = healthSystem.getStats();
   const oxygenPct = Math.max(0, stats.oxygen * 100);
   const pctText = `${Math.round(oxygenPct)}%`;
@@ -861,6 +875,13 @@ function updateHUD() {
     : rising
       ? 'The trees keep the air breathable'
       : 'Oxygen is dropping';
+
+  // Tether budget: how many monsters can be tied at once, right in the HUD.
+  const tied = monsters.getRestrainedCount();
+  const tetherCap = mods ? mods.maxRestrainedMonsters : 3;
+  const tetherText = `TETHERS ${tied}/${tetherCap}`;
+  if (tetherStatusEl.textContent !== tetherText) tetherStatusEl.textContent = tetherText;
+  tetherStatusEl.classList.toggle('full', tied >= tetherCap);
 
   if (monsters.waveState === 'countdown') {
     const sec = Math.ceil(monsters.countdownTimer);
@@ -956,10 +977,11 @@ function animate(now) {
       const oxy = statsNow.oxygen;
       scene.fog.density = 0.00042 + (1 - Math.min(1, oxy / 0.45)) * 0.0011;
 
+      const fallSpeed = Math.max(0, -player.velocity.y);
       player.update(dt, input, camera, mods);
       if (player.wasGrounded && !player.isGrounded) gameAudio.jump();
-      if (!player.wasGrounded && player.isGrounded) gameAudio.land();
-      gameAudio.update(dt, player, webSystem);
+      if (!player.wasGrounded && player.isGrounded) gameAudio.land(fallSpeed);
+      gameAudio.update(dt, player, webSystem, { oxygen: statsNow.oxygen });
       input.jumpPressed = false;
       monsters.update(dt, player.root.position, mods, player);
       wildlife.update(dt, player.root.position, monsters.monsters, camera);
@@ -1011,7 +1033,7 @@ function animate(now) {
       );
       if (monsterTarget) {
         crosshairEl.classList.add('monster-target');
-        swingStatusEl.textContent = 'LMB: TETHER MONSTER';
+        swingStatusEl.textContent = `LMB: TETHER · ${monsterTarget.tiesNeeded || 2} ROPES`;
         swingStatusEl.classList.add('active');
       } else {
         const canAttach =
@@ -1026,7 +1048,7 @@ function animate(now) {
       }
     }
 
-    updateHUD();
+    updateHUD(mods);
     updatePlantingPreview(mods);
     minimap.update(player.root.position, thirdPersonCam.yaw, world, monsters.monsters);
     if (isPlaying && !gameOver && !rewardOpen) updateOffscreenMarkers();

@@ -6,8 +6,8 @@ import { getTerrainHeight, getTerrainNormal, HALF_WORLD } from './terrain.js';
 const ANIMAL_SPECS = {
   chicken: {
     path: 'assets/Chicken.glb',
-    scale: 1.5,
-    radius: 0.83,
+    scale: 3.0,
+    radius: 1.66,
     walkSpeed: 2.3,
     runSpeed: 6.4,
     maxPop: 12,
@@ -20,8 +20,8 @@ const ANIMAL_SPECS = {
   },
   chick: {
     path: 'assets/Chick.glb',
-    scale: 1.02,
-    radius: 0.53,
+    scale: 2.04,
+    radius: 1.06,
     walkSpeed: 2.2,
     runSpeed: 6.2,
     maxPop: 10,
@@ -34,8 +34,8 @@ const ANIMAL_SPECS = {
   },
   pig: {
     path: 'assets/Pig.glb',
-    scale: 1.58,
-    radius: 1.28,
+    scale: 3.16,
+    radius: 2.56,
     walkSpeed: 2.0,
     runSpeed: 6.8,
     maxPop: 8,
@@ -48,8 +48,8 @@ const ANIMAL_SPECS = {
   },
   sheep: {
     path: 'assets/Sheep.glb',
-    scale: 1.62,
-    radius: 1.35,
+    scale: 3.24,
+    radius: 2.7,
     walkSpeed: 2.1,
     runSpeed: 7.0,
     maxPop: 12,

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createTerrain, getTerrainHeight } from './terrain.js';
 import { ForestHealthSystem } from './forestHealth.js?v=trees3';
 import { ForestWorld } from './world.js?v=grow3';
-import { MonsterManager } from './monsters.js?v=snap6';
+import { MonsterManager } from './monsters.js?v=tut1';
 import { WebSystem } from './web.js?v=phys1';
 import { PlayerController } from './player.js';
 import { ThirdPersonCamera } from './camera.js';
@@ -11,11 +11,12 @@ import { WildlifeManager } from './animals.js';
 import {
   ProgressionSystem,
   POINT_REWARDS,
-} from './progression.js?v=fix5';
+} from './progression.js?v=save1';
 import { Minimap } from './minimap.js';
 import { createMarsBiodome } from './biodome.js?v=dome2';
-import { GameAudio } from './audio.js?v=snap1';
+import { GameAudio } from './audio.js?v=polish1';
 import { WeatherSystem } from './weather.js?v=w3';
+import { TutorialSystem } from './tutorial.js?v=t1';
 
 window.__gameModuleLoaded = true;
 
@@ -27,6 +28,7 @@ const swingStatusEl = document.getElementById('swing-status');
 const plantStatusEl = document.getElementById('plant-status');
 const tetherStatusEl = document.getElementById('tether-status');
 const weatherChipEl = document.getElementById('weather-chip');
+const weatherVignetteEl = document.getElementById('weather-vignette');
 const overlayEl = document.getElementById('overlay');
 const overlaySubtitleEl = document.getElementById('overlay-subtitle');
 const loadingWrapEl = document.getElementById('loading-wrap');
@@ -204,14 +206,29 @@ const gameAudio = new GameAudio();
 // Weather events: snow and strong wind roll in for a while, the clear sky is
 // the main weather and lasts much longer.
 const weather = new WeatherSystem(scene, world, sunLight, hemiLight, terrain);
+
+// First load always starts with a short tutorial: shoot a web, swing, tie a
+// giant. Only after it is done does wave 1 begin.
+const tutorial = new TutorialSystem(monsters);
+tutorial.onFinish = () => {
+  progression.markTutorialDone();
+  monsters.handOffTutorialGiant();
+  monsters.startFirstWaveCountdown();
+  gameAudio.growChime();
+  gameAudio.rewardPick();
+  showAlert('Tutorial complete — the forest is yours.', 'info', 3000);
+};
 weather.onEvent = (state, duration) => {
   if (state === 'winter') {
+    gameAudio.snowArrive();
     showAlert(`Snowfall rolls in for ${Math.round(duration)}s — trees and movement slow down.`, 'info', 3200);
   } else {
+    gameAudio.windArrive();
     showAlert('A strong wind rises — it pushes your swing.', 'info', 3200);
   }
 };
 weather.onEventEnd = (state) => {
+  gameAudio.weatherFade(state);
   showAlert(state === 'wind' ? 'The wind dies down.' : 'The snow eases off.', 'info', 2200);
 };
 
@@ -470,6 +487,7 @@ monsters.onRopeBroken = (_monster, x, y, z) => {
 };
 
 monsters.onWaveStarted = (wave, count) => {
+  progression.setWave(wave);
   announceWave(wave, count);
 };
 
@@ -874,7 +892,16 @@ async function init() {
     loadingWrapEl.classList.add('done');
     playBtn.disabled = false;
     assetsReady = true;
-    monsters.startFirstWaveCountdown();
+    if (progression.tutorialDone) {
+      // Returning player: skip the tutorial and resume the saved wave.
+      monsters.startAtWave(progression.currentWave);
+    } else {
+      // Waves stay back until the tutorial is finished; the huge countdown keeps
+      // the wave state machine idle without starting an encounter.
+      monsters.waveState = 'countdown';
+      monsters.countdownTimer = 1e9;
+      tutorial.begin(camera, player.root.position);
+    }
 
     // No start menu: drop straight into the world. Pointer lock still needs
     // one click (browser rule), so show a small hint instead of a menu.
@@ -969,6 +996,10 @@ function updateHUD(mods) {
     weatherChipEl.classList.toggle('winter', weather.state === 'winter');
     weatherChipEl.classList.toggle('wind', weather.state === 'wind');
   }
+  if (weatherVignetteEl) {
+    weatherVignetteEl.classList.toggle('winter', weather.winter > 0.12);
+    weatherVignetteEl.classList.toggle('wind', weather.wind > 0.12 && weather.winter <= 0.12);
+  }
 
   // Tether budget: how many monsters can be tied at once, right in the HUD.
   const tied = monsters.getRestrainedCount();
@@ -977,7 +1008,11 @@ function updateHUD(mods) {
   if (tetherStatusEl.textContent !== tetherText) tetherStatusEl.textContent = tetherText;
   tetherStatusEl.classList.toggle('full', tied >= tetherCap);
 
-  if (monsters.waveState === 'countdown') {
+  if (tutorial.active) {
+    lastCountdownSec = -1;
+    waveNumberEl.textContent = 'TUTORIAL';
+    waveDetailEl.textContent = `Step ${tutorial.step + 1} of 3`;
+  } else if (monsters.waveState === 'countdown') {
     const sec = Math.ceil(monsters.countdownTimer);
     waveNumberEl.textContent = `WAVE ${monsters.wave + 1}`;
     waveDetailEl.textContent = `Incoming in ${sec}s`;
@@ -1089,12 +1124,17 @@ function animate(now) {
       player.update(dt, input, camera, mods);
       if (player.wasGrounded && !player.isGrounded) gameAudio.jump();
       if (!player.wasGrounded && player.isGrounded) gameAudio.land(fallSpeed);
-      gameAudio.update(dt, player, webSystem, { oxygen: statsNow.oxygen });
+      gameAudio.update(dt, player, webSystem, {
+        oxygen: statsNow.oxygen,
+        winter: weather.winter,
+        wind: weather.wind,
+      });
       input.jumpPressed = false;
       monsters.update(dt, player.root.position, mods, player);
       wildlife.update(dt, player.root.position, monsters.monsters, camera);
       world.update(dt, mods);
       webSystem.updateRestraintWebs(dt);
+      tutorial.update(dt, player, webSystem, monsters, camera);
     } else if (player.mixer && !rewardOpen) {
       player.mixer.update(dt);
       world.update(dt, mods);

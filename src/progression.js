@@ -185,6 +185,10 @@ export class ProgressionSystem {
     this.upgrades = {};
     this.legendaries = {};
     this.rewardedWaves = new Set();
+    // Run progress: whether the first-run tutorial is behind the player and
+    // which wave they were last playing, so a reload resumes where they were.
+    this.tutorialDone = false;
+    this.currentWave = 0;
 
     for (const cat of UPGRADE_CATEGORIES) {
       for (const up of cat.upgrades) {
@@ -287,6 +291,20 @@ export class ProgressionSystem {
       this.multiRestrainCooldown = 5.0;
       this.awardPoints(POINT_REWARDS.multiRestrainBonus, 'Multi-Restraint Combo!');
     }
+  }
+
+  /** Remembers the wave the player is currently playing. */
+  setWave(wave) {
+    const w = Math.max(0, Math.floor(wave) || 0);
+    if (w === this.currentWave) return;
+    this.currentWave = w;
+    this.save();
+  }
+
+  markTutorialDone() {
+    if (this.tutorialDone) return;
+    this.tutorialDone = true;
+    this.save();
   }
 
   completeWave(wave) {
@@ -499,6 +517,8 @@ export class ProgressionSystem {
         legendaryUnlocked: this.legendaryUnlocked,
         upgrades: this.upgrades,
         legendaries: this.legendaries,
+        tutorialDone: this.tutorialDone,
+        wave: this.currentWave,
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
     } catch {
@@ -516,6 +536,12 @@ export class ProgressionSystem {
       if (typeof data.highestWave === 'number') this.highestWave = data.highestWave;
       if (typeof data.legendaryUnlocked === 'boolean') {
         this.legendaryUnlocked = data.legendaryUnlocked;
+      }
+      if (typeof data.tutorialDone === 'boolean') {
+        this.tutorialDone = data.tutorialDone;
+      }
+      if (typeof data.wave === 'number') {
+        this.currentWave = Math.max(0, Math.floor(data.wave));
       }
       if (data.upgrades && typeof data.upgrades === 'object') {
         for (const k of Object.keys(this.upgrades)) {

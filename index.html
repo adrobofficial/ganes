@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=cards1" />
+  <link rel="stylesheet" href="styles.css?v=tut1" />
   <script type="importmap">
     {
       "imports": {
@@ -21,6 +21,7 @@
 <body class="loading-ui">
   <canvas id="game-canvas"></canvas>
   <canvas id="speed-lines-canvas"></canvas>
+  <div id="weather-vignette" aria-hidden="true"></div>
 
   <!-- One top status card: wave, oxygen and tree quota -->
   <div id="forest-hud">
@@ -63,6 +64,16 @@
       <span id="oxygen-label" class="sub-normal">Living trees keep the air breathable</span>
     </div>
     <div id="alert-banner" class="alert-banner hidden"></div>
+  </div>
+
+  <!-- Tutorial: clean plain-text instructions, no buttons and no menu -->
+  <div id="tutorial-overlay" class="tutorial hidden" aria-live="polite">
+    <div class="tutorial-inner">
+      <div class="tutorial-kicker">TUTORIAL</div>
+      <div class="tutorial-title" id="tutorial-title">SHOOT A WEB</div>
+      <div class="tutorial-sub" id="tutorial-sub">Hold LEFT CLICK on a tree canopy to fire a web.</div>
+      <div class="tutorial-dots" id="tutorial-dots"></div>
+    </div>
   </div>
 
   <div id="offscreen-markers" aria-hidden="true"></div>
@@ -175,6 +186,6 @@
       }, 10000);
     })();
   </script>
-  <script type="module" src="src/main.js?v=snow1"></script>
+  <script type="module" src="src/main.js?v=save1"></script>
 </body>
 </html>

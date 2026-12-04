@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { getTerrainHeight, HALF_WORLD, WORLD_SIZE } from './terrain.js';
-import { ropesForHp } from './progression.js?v=fix5';
+import { ropesForHp } from './progression.js?v=save1';
 
 const MONSTER_CONFIGS = [
   { path: 'assets/mosnter1.glb', scale: 5.85, radius: 7.3, height: 26.3, hpMult: 1.0, spdMult: 1.0, dmgMult: 1.0 },
@@ -217,6 +217,14 @@ export class MonsterManager {
 
   startFirstWaveCountdown() {
     this.wave = 0;
+    this.waveState = 'countdown';
+    this.countdownTimer = 5.0;
+  }
+
+  /** Resumes a saved run: the wave number is the one the player was on. */
+  startAtWave(waveNumber) {
+    const target = Math.max(1, Math.floor(waveNumber) || 1);
+    this.wave = target - 1;
     this.waveState = 'countdown';
     this.countdownTimer = 5.0;
   }
@@ -524,8 +532,60 @@ export class MonsterManager {
     this.monsters.push(monster);
 
     const isBigGiant = idx === 0 || idx === 2 || idx >= 4;
-    if (this.ufoTemplate && isBigGiant && Math.random() < (idx >= 4 ? 0.48 : 0.28)) {
+    if (!spec.tutorial && this.ufoTemplate && isBigGiant && Math.random() < (idx >= 4 ? 0.48 : 0.28)) {
       this._spawnUfoCarrier(monster);
+    }
+  }
+
+  /**
+   * One harmless, slow giant placed right in front of the player for the
+   * tutorial. It does not damage trees, so the lesson cannot go wrong.
+   */
+  spawnTutorialGiant(playerPos, camera = null) {
+    if (!this.templates.length) return null;
+    let fx = 0;
+    let fz = -1;
+    if (camera) {
+      const dir = new THREE.Vector3();
+      camera.getWorldDirection(dir);
+      dir.y = 0;
+      if (dir.lengthSq() > 1e-4) {
+        dir.normalize();
+        fx = dir.x;
+        fz = dir.z;
+      }
+    }
+    this._spawnMonster(playerPos, { angle: Math.atan2(fx, fz), strong: false, tutorial: true }, null);
+    const m = this.monsters[this.monsters.length - 1];
+    if (!m) return null;
+
+    const x = playerPos.x + fx * 26;
+    const z = playerPos.z + fz * 26;
+    m.pos.set(x, getTerrainHeight(x, z), z);
+    m.model.position.copy(m.pos);
+    m.maxHealth = 60;
+    m.health = 60;
+    m.tiesNeeded = 2;
+    m.speed *= 0.35;
+    m.damage = 0;
+    m.isTutorial = true;
+    m.preferMainTree = false;
+    m.targetTree = null;
+    return m;
+  }
+
+  /**
+   * After the tutorial the practice giant becomes a normal enemy: it stays
+   * tied, keeps its ropes intact and simply joins wave 1 with light damage.
+   */
+  handOffTutorialGiant() {
+    for (let i = 0; i < this.monsters.length; i++) {
+      const m = this.monsters[i];
+      if (!m.isTutorial) continue;
+      m.isTutorial = false;
+      m.damage = 8;
+      m.speed = Math.max(m.speed, 4.2);
+      m.preferMainTree = false;
     }
   }
 

@@ -14,6 +14,146 @@ html, body {
   color: #f4f7f5;
 }
 
+/* Tutorial: a single quiet card under the HUD, instructions only. */
+#tutorial-overlay {
+  position: fixed;
+  top: 166px;
+  left: 50%;
+  z-index: 13;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%) translateY(-10px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+#tutorial-overlay.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+#tutorial-overlay.hidden {
+  display: none;
+}
+
+.tutorial-inner {
+  min-width: 300px;
+  max-width: 430px;
+  padding: 12px 22px 13px;
+  text-align: center;
+  border-radius: 16px;
+  border: 1px solid rgba(190, 242, 100, 0.32);
+  background: linear-gradient(180deg, rgba(12, 24, 16, 0.9), rgba(6, 12, 9, 0.92));
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(10px);
+}
+
+.tutorial-kicker {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.34em;
+  color: #a3e635;
+}
+
+.tutorial-title {
+  margin-top: 3px;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #f4ffe6;
+  text-shadow: 0 2px 12px rgba(163, 230, 53, 0.35);
+}
+
+.tutorial-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(226, 244, 210, 0.78);
+}
+
+.tutorial-dots {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.tutorial-dot {
+  width: 22px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background 0.3s ease, box-shadow 0.3s ease;
+}
+
+.tutorial-dot.done {
+  background: rgba(163, 230, 53, 0.45);
+}
+
+.tutorial-dot.now {
+  background: #a3e635;
+  box-shadow: 0 0 12px rgba(163, 230, 53, 0.65);
+}
+
+#tutorial-overlay.pop .tutorial-inner {
+  animation: tutorial-pop 0.42s ease;
+}
+
+@keyframes tutorial-pop {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.35;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@media (max-width: 700px) {
+  #tutorial-overlay {
+    top: 182px;
+    width: calc(100% - 24px);
+  }
+
+  .tutorial-inner {
+    min-width: 0;
+    max-width: none;
+    padding: 10px 14px 11px;
+  }
+
+  .tutorial-title {
+    font-size: 17px;
+  }
+
+  .tutorial-sub {
+    font-size: 11px;
+  }
+}
+
+/* Weather atmosphere: a cold edge while it snows, a bright streak in wind. */
+#weather-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.6s ease;
+  background:
+    radial-gradient(130% 110% at 50% 0%, rgba(214, 238, 255, 0.12), rgba(190, 220, 245, 0) 46%),
+    radial-gradient(150% 130% at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(148, 190, 226, 0.32) 100%);
+}
+
+#weather-vignette.winter {
+  opacity: 1;
+}
+
+#weather-vignette.wind {
+  opacity: 0.7;
+  background:
+    linear-gradient(104deg, rgba(214, 244, 255, 0.16), rgba(255, 255, 255, 0) 42%),
+    linear-gradient(284deg, rgba(180, 220, 250, 0.1), rgba(255, 255, 255, 0) 38%);
+}
+
 #game-canvas {
   position: fixed;
   inset: 0;

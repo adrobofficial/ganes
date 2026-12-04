@@ -90,6 +90,7 @@ export class WeatherSystem {
     this._lastCapUpdate = 0;
     this._groundTime = 0;
     this._groundNormalTick = 0;
+    this._deformFrame = 0;
     this._playerPrint = new THREE.Vector3();
     this._playerPrintSide = 1;
     this._monsterPrintPos = new Map();
@@ -416,6 +417,11 @@ export class WeatherSystem {
       this._rebuildGroundSnow(playerPos);
     }
 
+    // The deformation is half-rate: it still reads as soft snow at 30 fps and
+    // halves the per-frame vertex work.
+    this._deformFrame = (this._deformFrame + 1) % 2;
+    if (this._deformFrame === 1) return;
+
     // The blanket behaves like deep snow: it dips under the player's feet and
     // under the giants' bodies, and gets a little uneven as it settles.
     const geo = this.snowGround.geometry;
@@ -502,8 +508,10 @@ export class WeatherSystem {
       const old = this._prints.shift();
       this.scene.remove(old);
     }
-    const mesh = new THREE.Mesh(this._printGeo, this._printMat.clone());
-    mesh.material.opacity = opacity;
+    // One shared material: no per-print clone, so footprints stay cheap even
+    // after hundreds of steps.
+    const mesh = new THREE.Mesh(this._printGeo, this._printMat);
+    void opacity;
     mesh.position.set(x, getTerrainHeight(x, z) + 0.16 + this.snowDepth * 0.85, z);
     mesh.rotation.y = rotY;
     mesh.scale.set(size, 1, size * 1.32);
@@ -513,10 +521,7 @@ export class WeatherSystem {
   }
 
   _clearPrints() {
-    for (const p of this._prints) {
-      this.scene.remove(p);
-      if (p.material) p.material.dispose();
-    }
+    for (const p of this._prints) this.scene.remove(p);
     this._prints.length = 0;
   }
 

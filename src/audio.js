@@ -36,6 +36,14 @@ export class GameAudio {
     this.windFilter = null;
     this.rushGain = null;
     this.rushFilter = null;
+
+    // Weather beds: a gusty storm rumble and a muffled snowfall hush.
+    this.stormGain = null;
+    this.stormFilter = null;
+    this.hushGain = null;
+    this.winterAmount = 0;
+    this.windAmount = 0;
+    this.gustTimer = 2;
   }
 
   unlock() {
@@ -106,6 +114,30 @@ export class GameAudio {
       }
     }
 
+    // Weather layers: the storm bed swells with the wind event, the hush bed
+    // muffles everything a little while it snows.
+    const winter = state.winter != null ? state.winter : 0;
+    const windAmt = state.wind != null ? state.wind : 0;
+    this.winterAmount = winter;
+    this.windAmount = windAmt;
+    if (this.stormGain && this.stormFilter && this.hushGain) {
+      const now = this.ctx.currentTime;
+      const swell = 0.5 + 0.5 * Math.sin(this.time * 1.7 + Math.sin(this.time * 0.4) * 2);
+      const storm = windAmt * (0.028 + 0.026 * swell);
+      this.stormGain.gain.setTargetAtTime(Math.max(0.0001, storm), now, 0.45);
+      this.stormFilter.frequency.setTargetAtTime(400 + windAmt * 620, now, 0.6);
+      this.hushGain.gain.setTargetAtTime(Math.max(0.0001, winter * 0.011), now, 0.9);
+    }
+    if (windAmt > 0.35) {
+      this.gustTimer -= dt;
+      if (this.gustTimer <= 0) {
+        this.gustTimer = 2.8 + Math.random() * 3.6;
+        this.windGust();
+      }
+    } else {
+      this.gustTimer = 1.6;
+    }
+
     // Low oxygen: the forest starts to sound like your own pulse.
     const oxygen = state.oxygen != null ? state.oxygen : 1;
     if (oxygen < 0.3) {
@@ -154,6 +186,82 @@ export class GameAudio {
       gain: loud,
       filterFreq: 260 + Math.random() * 120,
       filterTo: 80,
+    });
+    // Deep snow crunches: a short bright scrape on top of the soft footfall.
+    if (this.winterAmount > 0.3) {
+      const crunch = loud * (0.5 + this.winterAmount * 0.7);
+      this._noise({ dur: 0.07, gain: crunch, filterFreq: 2400, filterTo: 1200, type: 'highpass' });
+      this._noise({
+        dur: 0.1,
+        gain: crunch * 0.55,
+        filterFreq: 950,
+        filterTo: 380,
+        type: 'bandpass',
+        delay: 0.025,
+      });
+    }
+  }
+
+  /** Snow settles in: airy shimmer drifting down over the forest. */
+  snowArrive() {
+    this._noise({ dur: 2.4, gain: 0.03, filterFreq: 4200, filterTo: 1400, type: 'bandpass' });
+    this._noise({ dur: 2.8, gain: 0.018, filterFreq: 900, filterTo: 380, type: 'bandpass', delay: 0.3 });
+    [0, 7, 12].forEach((semi, i) => {
+      this._tone({
+        type: 'sine',
+        freq: note(semi, 1046),
+        freqTo: note(semi, 1046) * 0.998,
+        dur: 1.2,
+        gain: 0.032 - i * 0.006,
+        delay: i * 0.2,
+      });
+    });
+  }
+
+  /** The wind arrives with a big gust and a low moan. */
+  windArrive() {
+    this.windGust();
+    this._tone({
+      type: 'sawtooth',
+      freq: 74,
+      freqTo: 42,
+      dur: 1.9,
+      gain: 0.05,
+      vibrato: 5,
+      vibratoRate: 4,
+    });
+  }
+
+  /** The event eases off again: a soft fading band of air. */
+  weatherFade(kind = 'winter') {
+    this._noise({
+      dur: 1.9,
+      gain: 0.024,
+      filterFreq: kind === 'winter' ? 2800 : 950,
+      filterTo: 240,
+      type: 'bandpass',
+    });
+  }
+
+  /** A long gust that swells and pans across the stereo field. */
+  windGust() {
+    const pan = Math.random() * 1.4 - 0.7;
+    this._noise({
+      dur: 1.5,
+      gain: 0.05,
+      filterFreq: 320,
+      filterTo: 1050,
+      type: 'bandpass',
+      pan,
+    });
+    this._noise({
+      dur: 1.1,
+      gain: 0.028,
+      filterFreq: 1250,
+      filterTo: 380,
+      type: 'bandpass',
+      pan: -pan,
+      delay: 0.3,
     });
   }
 
@@ -472,10 +580,42 @@ export class GameAudio {
     rushGain.connect(this.master);
     rush.start(0, Math.random() * 1.4);
 
+    // Storm bed: low band-passed rumble that only opens up during a wind event.
+    const storm = this.ctx.createBufferSource();
+    storm.buffer = buffer;
+    storm.loop = true;
+    const stormFilter = this.ctx.createBiquadFilter();
+    stormFilter.type = 'bandpass';
+    stormFilter.frequency.value = 520;
+    stormFilter.Q.value = 0.6;
+    const stormGain = this.ctx.createGain();
+    stormGain.gain.value = 0.0001;
+    storm.connect(stormFilter);
+    stormFilter.connect(stormGain);
+    stormGain.connect(this.master);
+    storm.start(0, Math.random() * 1.4);
+
+    // Hush bed: a soft low bed so snowfall sounds like the world is muffled.
+    const hush = this.ctx.createBufferSource();
+    hush.buffer = buffer;
+    hush.loop = true;
+    const hushFilter = this.ctx.createBiquadFilter();
+    hushFilter.type = 'lowpass';
+    hushFilter.frequency.value = 900;
+    const hushGain = this.ctx.createGain();
+    hushGain.gain.value = 0.0001;
+    hush.connect(hushFilter);
+    hushFilter.connect(hushGain);
+    hushGain.connect(this.master);
+    hush.start(0, Math.random() * 1.4);
+
     this.windFilter = windFilter;
     this.windGain = windGain;
     this.rushFilter = rushFilter;
     this.rushGain = rushGain;
+    this.stormFilter = stormFilter;
+    this.stormGain = stormGain;
+    this.hushGain = hushGain;
     void rate;
   }
 

@@ -3,18 +3,37 @@ import { getTerrainHeight } from './terrain.js';
 
 // The main weather is clear and lasts a long time. Winter and strong wind are
 // occasional events that roll in for a while, fade in/out, then clear up.
-const CLEAR_MIN = 55;
-const CLEAR_MAX = 105;
-const EVENT_MIN = 24;
-const EVENT_MAX = 42;
+const CLEAR_MIN = 70;
+const CLEAR_MAX = 120;
+// Both events settle in for a proper stretch before the sky clears again.
+const WINTER_MIN = 42;
+const WINTER_MAX = 68;
+const WIND_MIN = 40;
+const WIND_MAX = 62;
 
 const SNOW_SKY = new THREE.Color('#c9d9e6');
 const COOL_SUN = new THREE.Color('#dfe9ff');
-const SNOW_WHITE = new THREE.Color('#eef5ff');
 
 const WORLD_FOOTPRINT_CAP = 260;
 const SNOW_PARTICLES = 2200;
 const WIND_PARTICLES = 900;
+
+// Soft round fade for the local snow blanket, so its square edge never shows.
+function makeRadialFade() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  // alphaMap reads the green channel, so the fade has to be grayscale.
+  const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgb(255, 255, 255)');
+  grad.addColorStop(0.7, 'rgb(240, 240, 240)');
+  grad.addColorStop(0.92, 'rgb(140, 140, 140)');
+  grad.addColorStop(1, 'rgb(0, 0, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(canvas);
+}
 
 function makeFootprintTexture() {
   const canvas = document.createElement('canvas');
@@ -35,14 +54,15 @@ function makeFootprintTexture() {
 }
 
 export class WeatherSystem {
-  constructor(scene, world, sunLight = null, hemiLight = null) {
+  constructor(scene, world, sunLight = null, hemiLight = null, terrain = null) {
     this.scene = scene;
     this.world = world;
+    this.terrain = terrain;
 
     this.state = 'clear';
     // The first clear spell is a little shorter so the weather shows itself
     // early in a run, then the normal long clear stretches take over.
-    this.stateTimer = 42 + Math.random() * 26;
+    this.stateTimer = 50 + Math.random() * 30;
     this.announced = false;
 
     // Smoothed 0..1 intensities so every event fades in and out gradually.
@@ -67,12 +87,16 @@ export class WeatherSystem {
 
     this._lastSnowPos = new THREE.Vector3(0, 0, 0);
     this._lastSnowRebuild = 0;
+    this._lastCapUpdate = 0;
+    this._groundTime = 0;
+    this._groundNormalTick = 0;
     this._playerPrint = new THREE.Vector3();
     this._playerPrintSide = 1;
     this._monsterPrintPos = new Map();
 
     this._initSnowfall();
     this._initGroundSnow();
+    this._initTreeCaps();
     this._initFootprints();
   }
 
@@ -125,8 +149,8 @@ export class WeatherSystem {
   }
 
   _initGroundSnow() {
-    const segments = 56;
-    const size = 300;
+    const segments = 60;
+    const size = 240;
     const geo = new THREE.PlaneGeometry(size, size, segments, segments);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
@@ -138,6 +162,9 @@ export class WeatherSystem {
       base[i * 2 + 1] = pos.getZ(i);
     }
     geo.userData.gridBase = base;
+    this._groundWorldX = new Float32Array(pos.count);
+    this._groundWorldZ = new Float32Array(pos.count);
+    this._groundTerrainY = new Float32Array(pos.count);
 
     const mat = new THREE.MeshStandardMaterial({
       color: 0xf4f9ff,
@@ -146,12 +173,33 @@ export class WeatherSystem {
       transparent: true,
       opacity: 0,
       depthWrite: false,
+      alphaMap: makeRadialFade(),
     });
     this.snowGround = new THREE.Mesh(geo, mat);
     this.snowGround.renderOrder = 1;
     this.snowGround.frustumCulled = false;
     this.snowGround.visible = false;
     this.scene.add(this.snowGround);
+  }
+
+  /** Snow caps that settle on every treetop as the winter deepens. */
+  _initTreeCaps() {
+    const geo = new THREE.SphereGeometry(1, 8, 5);
+    geo.scale(1, 0.5, 1);
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xf8fcff,
+      roughness: 0.9,
+      metalness: 0,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    this.treeCaps = new THREE.InstancedMesh(geo, mat, 360);
+    this.treeCaps.frustumCulled = false;
+    this.treeCaps.count = 0;
+    this.treeCaps.visible = false;
+    this.scene.add(this.treeCaps);
+    this._capDummy = new THREE.Object3D();
   }
 
   _initFootprints() {
@@ -177,7 +225,10 @@ export class WeatherSystem {
 
   _startEvent() {
     this.state = Math.random() < 0.58 ? 'winter' : 'wind';
-    this.stateTimer = EVENT_MIN + Math.random() * (EVENT_MAX - EVENT_MIN);
+    this.stateTimer =
+      this.state === 'winter'
+        ? WINTER_MIN + Math.random() * (WINTER_MAX - WINTER_MIN)
+        : WIND_MIN + Math.random() * (WIND_MAX - WIND_MIN);
     this.announced = false;
     if (this.state === 'wind') {
       this.windAngle = Math.random() * Math.PI * 2;
@@ -224,12 +275,23 @@ export class WeatherSystem {
     this.windX = Math.cos(this.windAngle) * gust * this.wind;
     this.windZ = Math.sin(this.windAngle) * gust * this.wind;
 
+    this._groundTime += dt;
     this._updateSnowfall(dt, playerPos);
     this._updateWindMotes(dt, playerPos);
-    this._updateGroundSnow(playerPos);
+    this._updateGroundSnow(playerPos, monsters);
     this._updateFootprints(dt, playerPos, player, monsters);
     this._applyAtmosphere();
 
+    const now = performance.now();
+    if (now - this._lastCapUpdate > 220) {
+      this._lastCapUpdate = now;
+      this._updateTreeCaps(this.winter);
+    }
+
+    // The whole terrain goes white, not just the patch around the player.
+    if (this.terrain && this.terrain.userData.setSnow) {
+      this.terrain.userData.setSnow(this.winter);
+    }
     if (this.world && this.world.setSnowCover) {
       this.world.setSnowCover(Math.min(1, this.winter * (0.55 + this.snowDepth * 0.3)));
     }
@@ -324,32 +386,115 @@ export class WeatherSystem {
     attr.needsUpdate = true;
   }
 
-  _updateGroundSnow(playerPos) {
+  _rebuildGroundSnow(playerPos) {
+    const geo = this.snowGround.geometry;
+    const pos = geo.attributes.position;
+    const base = geo.userData.gridBase;
+    for (let i = 0; i < pos.count; i++) {
+      const x = playerPos.x + base[i * 2];
+      const z = playerPos.z + base[i * 2 + 1];
+      this._groundWorldX[i] = x;
+      this._groundWorldZ[i] = z;
+      this._groundTerrainY[i] = getTerrainHeight(x, z);
+      pos.setX(i, x);
+      pos.setZ(i, z);
+    }
+  }
+
+  _updateGroundSnow(playerPos, monsters) {
     const visible = this.winter > 0.02;
     this.snowGround.visible = visible;
-    this.snowGround.material.opacity = Math.min(0.94, this.winter * 0.98);
+    this.snowGround.material.opacity = Math.min(0.95, this.winter * 0.98);
     if (!visible) return;
 
     const now = performance.now();
     const moved =
       Math.hypot(playerPos.x - this._lastSnowPos.x, playerPos.z - this._lastSnowPos.z) > 8;
-    if (!moved && now - this._lastSnowRebuild < 320) return;
-    this._lastSnowRebuild = now;
-    this._lastSnowPos.copy(playerPos);
+    if (moved || now - this._lastSnowRebuild > 420) {
+      this._lastSnowRebuild = now;
+      this._lastSnowPos.copy(playerPos);
+      this._rebuildGroundSnow(playerPos);
+    }
 
+    // The blanket behaves like deep snow: it dips under the player's feet and
+    // under the giants' bodies, and gets a little uneven as it settles.
     const geo = this.snowGround.geometry;
     const pos = geo.attributes.position;
-    const base = geo.userData.gridBase;
     const depth = 0.14 + this.snowDepth * 0.85;
+    const compact = 0.3 + this.snowDepth * 0.45;
+    const px = playerPos.x;
+    const pz = playerPos.z;
+    const playerRadius = 2.7;
+    const list = monsters || [];
     for (let i = 0; i < pos.count; i++) {
-      const x = playerPos.x + base[i * 2];
-      const z = playerPos.z + base[i * 2 + 1];
-      pos.setX(i, x);
-      pos.setZ(i, z);
-      pos.setY(i, getTerrainHeight(x, z) + depth);
+      const x = this._groundWorldX[i];
+      const z = this._groundWorldZ[i];
+      let dip = 0;
+
+      const dpx = x - px;
+      const dpz = z - pz;
+      if (Math.abs(dpx) < playerRadius && Math.abs(dpz) < playerRadius) {
+        const d = Math.hypot(dpx, dpz);
+        if (d < playerRadius) {
+          const k = 1 - d / playerRadius;
+          dip += k * k * compact;
+        }
+      }
+
+      for (let mi = 0; mi < list.length; mi++) {
+        const mon = list[mi];
+        if (!mon || mon.dead || !mon.pos) continue;
+        const r = Math.max(4, (mon.radius || 6) * 0.85);
+        const dx = x - mon.pos.x;
+        const dz = z - mon.pos.z;
+        if (Math.abs(dx) > r || Math.abs(dz) > r) continue;
+        const d = Math.hypot(dx, dz);
+        if (d < r) {
+          const k = 1 - d / r;
+          dip += k * k * compact * 1.4;
+        }
+      }
+
+      const ripple =
+        Math.sin(x * 0.37 + this._groundTime * 0.5) * Math.cos(z * 0.33) * 0.05;
+      pos.setY(i, this._groundTerrainY[i] + depth - dip + ripple);
     }
     pos.needsUpdate = true;
-    geo.computeVertexNormals();
+    this._groundNormalTick = (this._groundNormalTick + 1) % 8;
+    if (this._groundNormalTick === 0) geo.computeVertexNormals();
+  }
+
+  _updateTreeCaps(amount) {
+    this.treeCaps.visible = amount > 0.03;
+    this.treeCaps.material.opacity = Math.min(0.95, amount);
+    if (!this.treeCaps.visible) {
+      if (this.treeCaps.count !== 0) this.treeCaps.count = 0;
+      return;
+    }
+
+    const dummy = this._capDummy;
+    const max = this.treeCaps.instanceMatrix.count;
+    const trees = (this.world && this.world.trees) || [];
+    let n = 0;
+
+    const addCap = (tree) => {
+      if (!tree || !tree.alive || n >= max) return;
+      const g = tree.growAnim == null ? 1 : tree.growAnim;
+      if (g < 0.45) return;
+      const h = tree.height || 42;
+      const r = h * 0.2 * g;
+      dummy.position.set(tree.x, tree.y + h * 0.84 * g, tree.z);
+      dummy.rotation.set(0, tree.rotY || 0, 0);
+      dummy.scale.set(r, h * 0.075 * g + 0.3, r * 0.92);
+      dummy.updateMatrix();
+      this.treeCaps.setMatrixAt(n++, dummy.matrix);
+    };
+
+    for (let i = 0; i < trees.length; i++) addCap(trees[i]);
+    if (this.world && this.world.mainTree) addCap(this.world.mainTree);
+
+    this.treeCaps.count = n;
+    this.treeCaps.instanceMatrix.needsUpdate = true;
   }
 
   _addPrint(x, z, size, rotY, opacity = 0.72) {

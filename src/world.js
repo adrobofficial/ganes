@@ -250,8 +250,8 @@ export class ForestWorld {
           rotY,
           height: targetHeight,
           trunkRadius,
-          maxHealth: 22,
-          health: 22,
+          maxHealth: 40,
+          health: 40,
           alive: true,
           hitFlashTimer: 0,
           destroyAnim: 0,
@@ -876,7 +876,7 @@ export class ForestWorld {
     const hpMult = modifiers ? modifiers.normalTreeHpMult * modifiers.saplingHpMult : 1;
     const treeHp = isAncientSeed
       ? Math.round(1200 * (modifiers ? modifiers.specialPowerMult : 1))
-      : Math.round(22 * hpMult);
+      : Math.round(40 * hpMult);
 
     const treeRecord = {
       id: this._nextTreeId++,

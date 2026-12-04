@@ -88,6 +88,26 @@ export function createTerrain() {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
 
+  // Winter: the whole terrain can fade to snow, not just a patch near the
+  // player, by lerping the stored base vertex colours toward white.
+  const baseColors = colors.slice();
+  const snowColor = new THREE.Color('#eef6ff');
+  const snowTmp = new THREE.Color();
+  geo.userData.setSnow = (amount) => {
+    const a = Math.max(0, Math.min(1, amount));
+    if (Math.abs(a - (geo.userData.snowShown ?? -1)) < 0.01) return;
+    geo.userData.snowShown = a;
+    for (let i = 0; i < baseColors.length; i += 3) {
+      snowTmp
+        .setRGB(baseColors[i], baseColors[i + 1], baseColors[i + 2])
+        .lerp(snowColor, a * 0.9);
+      colors[i] = snowTmp.r;
+      colors[i + 1] = snowTmp.g;
+      colors[i + 2] = snowTmp.b;
+    }
+    geo.attributes.color.needsUpdate = true;
+  };
+
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.94,

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { createTerrain, getTerrainHeight } from './terrain.js';
-import { ForestHealthSystem } from './forestHealth.js?v=trees2';
-import { ForestWorld } from './world.js?v=grow2';
-import { MonsterManager } from './monsters.js?v=snap5';
+import { ForestHealthSystem } from './forestHealth.js?v=trees3';
+import { ForestWorld } from './world.js?v=grow3';
+import { MonsterManager } from './monsters.js?v=snap6';
 import { WebSystem } from './web.js?v=phys1';
 import { PlayerController } from './player.js';
 import { ThirdPersonCamera } from './camera.js';
@@ -11,11 +11,11 @@ import { WildlifeManager } from './animals.js';
 import {
   ProgressionSystem,
   POINT_REWARDS,
-} from './progression.js?v=fix3';
+} from './progression.js?v=fix5';
 import { Minimap } from './minimap.js';
 import { createMarsBiodome } from './biodome.js?v=dome2';
 import { GameAudio } from './audio.js?v=snap1';
-import { WeatherSystem } from './weather.js?v=w1';
+import { WeatherSystem } from './weather.js?v=w3';
 
 window.__gameModuleLoaded = true;
 
@@ -51,6 +51,7 @@ const plantCoolEl = document.getElementById('plant-cool');
 const plantCoolNumEl = document.getElementById('plant-cool-num');
 const treeQuotaStatusEl = document.getElementById('tree-quota-status');
 const plantPromptEl = document.getElementById('plant-prompt');
+const plantHintNoteEl = document.getElementById('plant-hint-note');
 const waveNumberEl = document.getElementById('wave-number');
 const waveDetailEl = document.getElementById('wave-detail');
 const waveAnnounceEl = document.getElementById('wave-announce');
@@ -202,7 +203,7 @@ const gameAudio = new GameAudio();
 
 // Weather events: snow and strong wind roll in for a while, the clear sky is
 // the main weather and lasts much longer.
-const weather = new WeatherSystem(scene, world, sunLight, hemiLight);
+const weather = new WeatherSystem(scene, world, sunLight, hemiLight, terrain);
 weather.onEvent = (state, duration) => {
   if (state === 'winter') {
     showAlert(`Snowfall rolls in for ${Math.round(duration)}s — trees and movement slow down.`, 'info', 3200);
@@ -253,6 +254,8 @@ let explosionAnim = 0;
 
 // State
 let plantCooldownTimer = 0;
+let secondsSincePlant = 0;
+let plantHintUrgent = false;
 let webShotCooldownTimer = 0;
 let isPlaying = false;
 let assetsReady = false;
@@ -331,7 +334,9 @@ function rewardPipsHtml(card) {
   const owned = card.fromLevel != null ? card.fromLevel : Math.max(0, card.level - 1);
   const pips = [];
   for (let i = 1; i <= card.maxLevel; i++) {
-    const cls = i <= owned ? ' on' : i === card.level ? ' next' : '';
+    // A rare or epic card can add several levels at once, so every pip it
+    // would fill glows as "next" instead of just one.
+    const cls = i <= owned ? ' on' : i <= card.level ? ' next' : '';
     pips.push(`<span class="reward-pip${cls}"></span>`);
   }
   return `<span class="reward-pips" aria-hidden="true">${pips.join('')}</span>`;
@@ -579,6 +584,7 @@ function tryPlantTree(isAncientSeed = false) {
   world.plantTree(x, z, mods, isAncientSeed);
   if (!isAncientSeed) {
     plantCooldownTimer = mods.plantCooldown;
+    secondsSincePlant = 0;
     progression.awardPoints(POINT_REWARDS.plantTree, 'Tree Planted', { countCombo: false });
     showAlert('Tree planted — the canopy boosts swinging and webs', 'info', 2000);
     gameAudio.plant();
@@ -923,8 +929,25 @@ function updateHUD(mods) {
   const coolReady = coolLeft <= 0.05;
   plantCoolNumEl.textContent = coolReady ? '0.0' : coolLeft.toFixed(1);
   plantCoolEl.classList.toggle('is-ready', coolReady);
-  // Blinking F prompt while a tree can actually be planted.
-  plantPromptEl.classList.toggle('hidden', !(coolReady && isPlaying && !gameOver && !rewardOpen));
+  // Plant prompt at the bottom: visible while a tree can actually be planted,
+  // and after 10 s without planting it starts blinking for attention.
+  const showPlantHint = coolReady && isPlaying && !gameOver && !rewardOpen;
+  plantPromptEl.classList.toggle('hidden', !showPlantHint);
+  const plantUrgent = showPlantHint && secondsSincePlant >= 10;
+  if (plantUrgent) {
+    if (!plantHintUrgent) {
+      plantHintUrgent = true;
+      plantPromptEl.classList.add('urgent');
+    }
+    const idleText = `${Math.floor(secondsSincePlant)}s without a tree`;
+    if (plantHintNoteEl && plantHintNoteEl.textContent !== idleText) {
+      plantHintNoteEl.textContent = idleText;
+    }
+  } else if (plantHintUrgent) {
+    plantHintUrgent = false;
+    plantPromptEl.classList.remove('urgent');
+    if (plantHintNoteEl) plantHintNoteEl.textContent = 'Hold the forest up';
+  }
   treeQuotaEl.classList.toggle('critical', critical);
   treeQuotaEl.classList.toggle('short', !critical && missing > 0);
   treeQuotaStatusEl.textContent = critical
@@ -1022,6 +1045,7 @@ function animate(now) {
         plantCooldownTimer = Math.max(0, plantCooldownTimer - dt);
         if (plantCooldownTimer <= 0) gameAudio.plantReady();
       }
+      secondsSincePlant += dt;
       if (webShotCooldownTimer > 0) webShotCooldownTimer = Math.max(0, webShotCooldownTimer - dt);
 
       progression.update(dt);
@@ -1037,6 +1061,9 @@ function animate(now) {
       mods.airControlMult *= forest.swingMult;
       mods.jumpPowerMult *= 0.9 + forest.swingMult * 0.1;
       mods.maxWebRange *= forest.webRangeMult;
+      // A thick canopy protects the trees: the more forest the player grows,
+      // the longer the late waves stay survivable.
+      mods.normalTreeDmgMult *= forest.treeGuard;
       mods.subdueSpeedMult *= forest.subdueMult;
       mods.moveMult = 1;
       if (statsNow.critical) {

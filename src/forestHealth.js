@@ -12,7 +12,7 @@ export class ForestHealthSystem {
     // 10 mature trees ≈ 51%. About 30 mature trees ≈ 88%. 100% is a horizon.
     this.oxygenK = 14;
     this.baselineNormalMaxHealth = 0;
-    this.baseTreeMaxHealth = 22;
+    this.baseTreeMaxHealth = 40;
     this.wave = 1;
     this._oxygenRate = 0;
     this.currentNormalHpMult = 1.0;
@@ -81,10 +81,11 @@ export class ForestHealthSystem {
 
   /**
    * Mature trees needed to stop the oxygen leak. Starts at 8 (the forest
-   * opens with 10), then +2 per wave, capped at 26 so late waves stay fair.
+   * opens with 10) and creeps up to 18, a number a player can actually keep
+   * planted even in a long run.
    */
   treesNeeded() {
-    return Math.min(26, 8 + (Math.max(1, this.wave) - 1) * 2);
+    return Math.min(18, 8 + Math.floor((Math.max(1, this.wave) - 1) * 0.75));
   }
 
   /**
@@ -97,7 +98,9 @@ export class ForestHealthSystem {
     if (this.displayedOxygen < 0) this.displayedOxygen = Math.max(0.58, this.targetOxygen);
     const needed = this.treesNeeded();
     const supply = needed > 0 ? (this._biomass || 0) / needed : 0;
-    const leak = 0.018 + this.wave * 0.003;
+    // The leak grows with the waves but is capped: recovering from a bad
+    // patch stays possible no matter how deep the run is.
+    const leak = 0.017 + Math.min(0.026, this.wave * 0.0016);
     this._oxygenRate = (supply - 1) * leak;
     this.displayedOxygen = Math.max(0, Math.min(1, this.displayedOxygen + this._oxygenRate * dt));
 
@@ -145,7 +148,11 @@ export class ForestHealthSystem {
 
     let finalDamage = amount;
     if (!tree.isMainTree && (source === 'monster' || source === 'restraint')) {
-      finalDamage *= 0.7;
+      // A normal tree is never one-shot, no matter how deep the run is: the
+      // damage is scaled down and capped at a third of the tree's health, so
+      // at least three hits are always needed to bring one down.
+      finalDamage *= 0.45;
+      finalDamage = Math.min(finalDamage, tree.maxHealth * 0.34);
     }
     if (modifiers) {
       if (source === 'monster' || source === 'restraint') {

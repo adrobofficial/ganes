@@ -16,7 +16,9 @@ export const POINT_REWARDS = {
 // How many ropes it takes to wear a giant down. Two ropes hold the early,
 // lighter giants; every HP tier past that adds one rope, so the deeper waves
 // need Rope Capacity upgrades to be tied down at all.
-export const ROPE_HP_TIERS = [150, 260, 400];
+// Capped at four: the ropes a giant can demand stay inside what Rope Capacity
+// can reach, so a late run can never hit an unbreakable tie.
+export const ROPE_HP_TIERS = [150, 260];
 
 export function ropesForHp(hp) {
   let ropes = 2;
@@ -28,11 +30,34 @@ export function ropesForHp(hp) {
 
 // Card rarity follows the level a pick would reach: the deeper you go into an
 // upgrade, the rarer (and shinier) the reward card.
+export const RARITY_ORDER = ['common', 'rare', 'epic', 'legendary'];
+
 export function rarityForLevel(level) {
   if (level >= 5) return 'legendary';
   if (level >= 4) return 'epic';
   if (level >= 3) return 'rare';
   return 'common';
+}
+
+export function rarityRank(rarity) {
+  const i = RARITY_ORDER.indexOf(rarity);
+  return i < 0 ? 0 : i;
+}
+
+/**
+ * Rarity is rolled on top of the depth tier: every pick can turn up lucky and
+ * land a rare or epic card, and the odds of that rise with the wave. A card's
+ * rarity is also how many levels it grants (common +1, rare +2, epic +3).
+ */
+export function rollUpgradeRarity(baseLevel, wave) {
+  const epicChance = Math.min(0.14, 0.02 + wave * 0.012);
+  const rareChance = Math.min(0.34, 0.1 + wave * 0.022);
+  const roll = Math.random();
+  let luck = 0;
+  if (roll < epicChance) luck = 2;
+  else if (roll < epicChance + rareChance) luck = 1;
+  const base = rarityRank(rarityForLevel(baseLevel));
+  return RARITY_ORDER[Math.min(RARITY_ORDER.length - 1, Math.max(base, luck))];
 }
 
 // Only the essence: one upgrade per core loop, two per category.
@@ -277,22 +302,27 @@ export class ProgressionSystem {
       for (const up of cat.upgrades) {
         const lv = this.getLevel(up.id);
         if (lv >= 5) continue;
+        const rarity = rollUpgradeRarity(lv + 1, wave);
+        // Rarer cards are worth more levels: common +1, rare +2, epic +3.
+        const levels = rarityRank(rarity) + 1;
+        const targetLevel = Math.min(5, lv + levels);
         pool.push({
           kind: 'upgrade',
           id: up.id,
           name: up.name,
           desc: up.desc,
-          effect: up.effectLabel(lv + 1),
-          levelLabel: lv > 0 ? `LV ${lv} → ${lv + 1}` : 'LV 1',
+          effect: up.effectLabel(targetLevel),
+          levelLabel: lv > 0 ? `LV ${lv} → ${targetLevel}` : `LV ${targetLevel}`,
           fromLevel: lv,
-          level: lv + 1,
+          level: targetLevel,
+          targetLevel,
           maxLevel: 5,
           before: up.stat(lv),
-          after: up.stat(lv + 1),
+          after: up.stat(targetLevel),
           statUnit: up.statUnit,
           accent: cat.accent,
           category: cat.name,
-          rarity: rarityForLevel(lv + 1),
+          rarity,
           weight: lv >= 3 ? 2 : 5,
         });
       }
@@ -315,12 +345,11 @@ export class ProgressionSystem {
 
     const picked = [];
     const bag = pool.slice();
-    // Safety net: once the wave's giants need more ropes than the player can
-    // tie, the Rope Capacity card is always one of the three offers, so the
-    // run cannot stall on an unwinnable tie.
-    const early = wave <= 2 ? 0.7 : wave === 3 ? 0.85 : 1;
-    const waveHp = 110 * early * (1 + Math.max(0, wave - 3) * 0.16);
-    const ropeShort = 2 + (this.upgrades.deepBind || 0) < ropesForHp(waveHp);
+    // Safety net: while the player can tie fewer ropes than any giant can ask
+    // for, Rope Capacity is always one of the three offers, so the run cannot
+    // stall on an unbreakable tie.
+    const maxRopesNeeded = ropesForHp(ROPE_HP_TIERS[ROPE_HP_TIERS.length - 1]);
+    const ropeShort = wave >= 3 && 2 + (this.upgrades.deepBind || 0) < maxRopesNeeded;
     if (ropeShort) {
       const ropeIdx = bag.findIndex((c) => c.id === 'deepBind');
       if (ropeIdx >= 0) picked.push(bag.splice(ropeIdx, 1)[0]);
@@ -393,7 +422,8 @@ export class ProgressionSystem {
       return;
     }
     if (this.upgrades[card.id] != null) {
-      this.upgrades[card.id] = Math.min(5, this.upgrades[card.id] + 1);
+      const next = card.targetLevel != null ? card.targetLevel : this.upgrades[card.id] + 1;
+      this.upgrades[card.id] = Math.min(5, Math.max(this.upgrades[card.id], next));
     }
     this.save();
   }
@@ -402,8 +432,13 @@ export class ProgressionSystem {
   getModifiers() {
     const u = this.upgrades;
     const spMult = 1 + (u.specialPower || 0) * 0.1;
+    // Total upgrade levels across every category: the monsters use this as a
+    // light adaptive-pressure signal so the challenge follows the player.
+    let upgradeLevels = 0;
+    for (const key in u) upgradeLevels += u[key] || 0;
 
     return {
+      upgradeLevels,
       maxWebRange: 108 + (u.webRange || 0) * 14,
       webShootCooldown: Math.max(0.06, 0.32 * (1 - (u.webReload || 0) * 0.14)),
       maxRestrainedMonsters: 3,

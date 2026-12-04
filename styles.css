@@ -1301,6 +1301,25 @@ html, body {
   --rarity: #c084fc;
 }
 
+/* Rare and epic picks glow even before the mouse reaches them. */
+.reward-card.rarity-rare {
+  border-color: color-mix(in srgb, var(--rarity) 45%, transparent);
+  box-shadow: 0 22px 42px rgba(0, 0, 0, 0.45),
+    inset 0 0 40px color-mix(in srgb, var(--rarity) 14%, transparent),
+    0 0 18px color-mix(in srgb, var(--rarity) 16%, transparent);
+}
+
+.reward-card.rarity-epic {
+  border-color: color-mix(in srgb, var(--rarity) 58%, transparent);
+  box-shadow: 0 22px 42px rgba(0, 0, 0, 0.45),
+    inset 0 0 46px color-mix(in srgb, var(--rarity) 20%, transparent),
+    0 0 26px color-mix(in srgb, var(--rarity) 26%, transparent);
+}
+
+.reward-card.rarity-epic .reward-name {
+  text-shadow: 0 0 16px color-mix(in srgb, var(--rarity) 55%, transparent);
+}
+
 .reward-card.rarity-legendary {
   --rarity: #ffc85a;
 }
@@ -1890,16 +1909,27 @@ body.loading-ui #controls-hint {
   transition: opacity 260ms linear;
 }
 
-/* Blinking "F" prompt in the top HUD while a tree can be planted. */
-.plant-prompt {
+/* Bottom-centre "F" plant prompt. Appears whenever a tree can be planted and
+   starts breathing + glowing after 10 s without one. */
+.plant-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 62px;
+  transform: translateX(-50%);
+  z-index: 12;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 8px;
+  gap: 9px;
+  padding: 7px 16px 7px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(20, 36, 24, 0.84), rgba(9, 18, 12, 0.88));
+  border: 1px solid rgba(190, 242, 100, 0.38);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
 }
 
-.plant-prompt.hidden {
+.plant-hint.hidden {
   display: none;
 }
 
@@ -1907,34 +1937,75 @@ body.loading-ui #controls-hint {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-  background: rgba(163, 230, 53, 0.2);
-  border: 1px solid rgba(190, 242, 100, 0.6);
-  color: #eaffd1;
-  font-size: 15px;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #d3ff8d, #8fd63a);
+  color: #18320c;
+  font-size: 16px;
   font-weight: 900;
   line-height: 1;
-  animation: plant-key-blink 1.15s ease-in-out infinite;
+  letter-spacing: 0;
+  box-shadow: 0 2px 0 #5f9a1f, 0 4px 12px rgba(143, 214, 58, 0.4);
 }
 
 .plant-copy {
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 1.2px;
-  color: rgba(240, 255, 230, 0.92);
-  text-shadow: 0 0 10px rgba(163, 230, 53, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-align: left;
 }
 
-@keyframes plant-key-blink {
-  0%, 100% {
-    opacity: 1;
-    box-shadow: 0 0 0 rgba(163, 230, 53, 0);
+.plant-title {
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #f2ffe2;
+}
+
+.plant-note {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgba(214, 240, 194, 0.62);
+}
+
+/* 10 s without planting: the pill breathes and the keycap glows. */
+.plant-hint.urgent {
+  animation: plant-hint-pulse 1.5s ease-in-out infinite;
+  border-color: rgba(214, 255, 130, 0.75);
+}
+
+.plant-hint.urgent .plant-key {
+  animation: plant-key-glow 1.5s ease-in-out infinite;
+}
+
+.plant-hint.urgent .plant-note {
+  color: rgba(240, 255, 214, 0.9);
+}
+
+@keyframes plant-hint-pulse {
+  0%,
+  100% {
+    transform: translateX(-50%) translateY(0);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      0 0 0 rgba(163, 230, 53, 0);
   }
   50% {
-    opacity: 0.45;
-    box-shadow: 0 0 12px rgba(163, 230, 53, 0.6);
+    transform: translateX(-50%) translateY(-2px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      0 0 22px rgba(163, 230, 53, 0.45);
+  }
+}
+
+@keyframes plant-key-glow {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.22);
+    box-shadow: 0 2px 0 #5f9a1f, 0 0 18px rgba(190, 242, 100, 0.85);
   }
 }
 
@@ -2059,22 +2130,6 @@ body.loading-ui #controls-hint {
   color: rgba(255, 255, 255, 0.66);
 }
 
-.plant-prompt {
-  gap: 6px;
-  margin-top: 6px;
-}
-
-.plant-key {
-  width: 19px;
-  height: 19px;
-  border-radius: 5px;
-  font-size: 11px;
-}
-
-.plant-copy {
-  font-size: 10px;
-  letter-spacing: 0.1em;
-}
 
 .forest-substats {
   justify-content: flex-start;
@@ -2229,6 +2284,7 @@ body.loading-ui #controls-hint {
 
 @media (max-width: 820px) {
   #controls-hint { display: none; }
+  .plant-hint { bottom: 24px; }
 }
 
 @media (max-width: 720px) {

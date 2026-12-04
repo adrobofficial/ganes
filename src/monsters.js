@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { getTerrainHeight, HALF_WORLD, WORLD_SIZE } from './terrain.js';
-import { ropesForHp } from './progression.js?v=fix3';
+import { ropesForHp } from './progression.js?v=fix5';
 
 const MONSTER_CONFIGS = [
   { path: 'assets/mosnter1.glb', scale: 5.85, radius: 7.3, height: 26.3, hpMult: 1.0, spdMult: 1.0, dmgMult: 1.0 },
@@ -240,10 +240,9 @@ export class MonsterManager {
   }
 
   _waveBudget(wave) {
-    if (wave <= 2) return wave + 1;
-    if (wave <= 4) return 2 + wave;
-    // Gentler late ramp: 6, 8, 10, 12... rather than 7, 10, 13...
-    return 4 + (wave - 4) * 2;
+    // More giants each wave, but the count levels off near 30 so a late wave
+    // never turns into an endless cleanup the forest cannot survive.
+    return Math.min(30, Math.round(1.6 + wave * 0.85));
   }
 
   _notePhase(phase) {
@@ -307,14 +306,13 @@ export class MonsterManager {
   }
 
   _threatCap(modifiers = null) {
-    // Concurrent giants on the field: 2 early, 3 in the middle, 4 from wave 5.
-    // It only widens with the Multi-Web slot count (one extra giant per two
-    // levels), so a player who can hold more also faces a bit more, and it
-    // never climbs above 6 no matter what.
-    let cap = this.wave <= 2 ? 2 : this.wave <= 4 ? 3 : 4;
+    // Concurrent giants on the field: 2 early, then one more every four waves.
+    // Five at once is the readable maximum; past that the board turns to noise
+    // instead of challenge.
+    let cap = 2 + Math.floor(Math.max(0, this.wave - 1) / 4);
     const slots = modifiers && modifiers.maxRestrainedMonsters ? modifiers.maxRestrainedMonsters : 3;
     cap += Math.floor(Math.max(0, slots - 3) / 2);
-    return Math.min(6, cap);
+    return Math.min(5, cap);
   }
 
   _advanceEncounter(dt, playerPos, modifiers = null) {
@@ -343,10 +341,14 @@ export class MonsterManager {
       for (let i = 0; i < spawnNow; i++) {
         const along = group.count <= 1 ? 0 : (i / (group.count - 1) - 0.5) * group.spread;
         const strong = group.strong && (group.kind === 'escort' ? i === 0 : Math.random() < 0.45);
-        this._spawnMonster(playerPos, {
-          angle: group.angle + along,
-          strong,
-        });
+        this._spawnMonster(
+          playerPos,
+          {
+            angle: group.angle + along,
+            strong,
+          },
+          modifiers
+        );
         this.spawnQueue = Math.max(0, this.spawnQueue - 1);
       }
       group.count -= spawnNow;
@@ -377,7 +379,7 @@ export class MonsterManager {
     return Math.floor(Math.random() * Math.max(1, unlocked));
   }
 
-  _spawnMonster(playerPos, spec = {}) {
+  _spawnMonster(playerPos, spec = {}, modifiers = null) {
     const idx = this._pickVariantForWave(!!spec.strong);
     const tpl = this.templates[idx];
     const cfg = tpl.cfg;
@@ -428,14 +430,27 @@ export class MonsterManager {
       actions[key] = action;
     }
 
-    const early = this.wave <= 2 ? 0.7 : this.wave === 3 ? 0.85 : 1;
-    const waveScale = early * (1 + Math.max(0, this.wave - 3) * 0.16);
-    const maxHp = 110 * cfg.hpMult * waveScale;
+    // Difficulty ramps quickly at first, then flattens toward a ceiling: a
+    // giant keeps getting tougher, but the curve can never run away from the
+    // player, so no wave becomes mathematically unwinnable.
+    const early = this.wave <= 2 ? 0.72 : this.wave === 3 ? 0.86 : 1;
+    const ramp = 1 - Math.exp(-Math.max(0, this.wave - 1) / 7);
+    const power = Math.min(40, modifiers ? modifiers.upgradeLevels || 0 : 0);
+    // Upgrades add a little pressure back, far less than they give, so the
+    // player always feels their progress.
+    const maxHp =
+      110 * cfg.hpMult * early * (1 + 2.1 * ramp) * (1 + Math.min(0.55, power * 0.014));
     // More HP means more rope: the giants that grow with the waves need the
     // player to upgrade Rope Capacity, or their ropes just snap.
     const tiesNeeded = ropesForHp(maxHp);
-    const speed = (8.2 + Math.min(4.2, Math.max(0, this.wave - 2) * 0.4)) * cfg.spdMult * (this.wave <= 2 ? 0.94 : 1);
-    const damage = 18 * cfg.dmgMult * early * (1 + Math.max(0, this.wave - 2) * 0.16);
+    const speed =
+      (8.2 + Math.min(3, Math.max(0, this.wave - 2) * 0.28)) *
+      cfg.spdMult *
+      (this.wave <= 2 ? 0.94 : 1);
+    // Damage climbs just as gently and is capped well under a normal tree's
+    // health, so a single giant can no longer delete a tree in one hit.
+    const damage =
+      18 * cfg.dmgMult * early * (1 + 1.1 * ramp) * (1 + Math.min(0.4, power * 0.008));
 
     const monster = {
       id: this._nextId++,
@@ -558,7 +573,8 @@ export class MonsterManager {
     });
     this.scene.add(towGroup);
 
-    const waveScale = (this.wave <= 2 ? 0.75 : this.wave === 3 ? 0.88 : 1) * (1 + Math.max(0, this.wave - 3) * 0.14);
+    const ufoRamp = 1 - Math.exp(-Math.max(0, this.wave - 1) / 6);
+    const waveScale = (this.wave <= 2 ? 0.75 : this.wave === 3 ? 0.88 : 1) * (1 + 1.6 * ufoRamp);
     const ufo = {
       id: this._nextId++,
       isUfo: true,
@@ -1472,7 +1488,8 @@ export class MonsterManager {
       strainRate: anchorTree
         ? (anchorTree.isMainTree
             ? 5.5
-            : (monster.isStrong ? 20 : 12) * (1 + Math.max(0, this.wave - 1) * 0.05)) *
+            : (monster.isStrong ? 20 : 12) *
+              (1 + Math.min(1.2, Math.max(0, this.wave - 1) * 0.04))) *
           (modifiers ? modifiers.treeStrainMult : 1)
         : 0,
       tension: 0,

@@ -490,6 +490,17 @@ export class ForestWorld {
     });
   }
 
+  /** Fades out scattered grove props inside a prepared clearing. */
+  clearGrovePropsNear(x, z, radius) {
+    for (let i = 0; i < this.groveProps.length; i++) {
+      const prop = this.groveProps[i];
+      if (!prop.alive) continue;
+      if (Math.hypot(prop.x - x, prop.z - z) > radius) continue;
+      prop.alive = false;
+      this._dyingProps.push(prop);
+    }
+  }
+
   _wiltOrphanProps() {
     const keep = 34;
     const props = this.groveProps;
@@ -834,11 +845,13 @@ export class ForestWorld {
     }
   }
 
-  plantTree(x, z, modifiers = null, isAncientSeed = false) {
+  plantTree(x, z, modifiers = null, isAncientSeed = false, heightOverride = null) {
     const variant = isAncientSeed ? 2 : Math.floor(Math.random() * this.treeModels.length);
     const model = this.treeModels[variant];
     const baseHeight = model.box.max.y;
-    const targetHeight = isAncientSeed ? 92 : 46 + Math.random() * 20;
+    const targetHeight = isAncientSeed
+      ? 92
+      : heightOverride || 46 + Math.random() * 20;
     const targetScale = targetHeight / baseHeight;
     const rotY = Math.random() * Math.PI * 2;
     const y = getTerrainHeight(x, z) - 0.5;

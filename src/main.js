@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createTerrain, getTerrainHeight } from './terrain.js';
 import { ForestHealthSystem } from './forestHealth.js?v=trees3';
-import { ForestWorld } from './world.js?v=grow3';
+import { ForestWorld } from './world.js?v=grow4';
 import { MonsterManager } from './monsters.js?v=tut1';
 import { WebSystem } from './web.js?v=phys1';
 import { PlayerController } from './player.js';
@@ -16,7 +16,8 @@ import { Minimap } from './minimap.js';
 import { createMarsBiodome } from './biodome.js?v=dome2';
 import { GameAudio } from './audio.js?v=polish1';
 import { WeatherSystem } from './weather.js?v=w3';
-import { TutorialSystem } from './tutorial.js?v=t1';
+import { TutorialSystem } from './tutorial.js?v=tut6';
+import { TutorialLevel } from './tutorialLevel.js?v=tut6';
 
 window.__gameModuleLoaded = true;
 
@@ -207,11 +208,14 @@ const gameAudio = new GameAudio();
 // the main weather and lasts much longer.
 const weather = new WeatherSystem(scene, world, sunLight, hemiLight, terrain);
 
-// First load always starts with a short tutorial: shoot a web, swing, tie a
-// giant. Only after it is done does wave 1 begin.
-const tutorial = new TutorialSystem(monsters);
+// First load always starts in the tutorial clearing: a quiet arena with four
+// trees, a glowing marker and a harmless giant. Only after the lesson does the
+// real forest with waves and oxygen begin.
+const tutorialLevel = new TutorialLevel(scene, world);
+const tutorial = new TutorialSystem(monsters, tutorialLevel);
 tutorial.onFinish = () => {
   progression.markTutorialDone();
+  document.body.classList.remove('tutorial-mode');
   monsters.handOffTutorialGiant();
   monsters.startFirstWaveCountdown();
   gameAudio.growChime();
@@ -708,7 +712,8 @@ window.addEventListener('keydown', (e) => {
       e.preventDefault();
       break;
     case 'KeyF':
-      if (!e.repeat) tryPlantTree(false);
+      // Planting is part of the real forest, not the tutorial lesson.
+      if (!e.repeat && !tutorial.active) tryPlantTree(false);
       break;
   }
 });
@@ -900,7 +905,15 @@ async function init() {
       // the wave state machine idle without starting an encounter.
       monsters.waveState = 'countdown';
       monsters.countdownTimer = 1e9;
-      tutorial.begin(camera, player.root.position);
+      // Build the practice clearing and drop the player into it. The rest of the
+      // HUD and the oxygen/weather systems stay out of the way until the lesson
+      // is over, so the tutorial reads as its own level.
+      tutorialLevel.build();
+      tutorialLevel.placePlayer(player);
+      thirdPersonCam.yaw = 0;
+      thirdPersonCam.pitch = 0.2;
+      tutorial.begin(null, player.root.position);
+      document.body.classList.add('tutorial-mode');
     }
 
     // No start menu: drop straight into the world. Pointer lock still needs
@@ -1011,7 +1024,7 @@ function updateHUD(mods) {
   if (tutorial.active) {
     lastCountdownSec = -1;
     waveNumberEl.textContent = 'TUTORIAL';
-    waveDetailEl.textContent = `Step ${tutorial.step + 1} of 3`;
+    waveDetailEl.textContent = `Step ${tutorial.step + 1} of ${tutorial.steps.length}`;
   } else if (monsters.waveState === 'countdown') {
     const sec = Math.ceil(monsters.countdownTimer);
     waveNumberEl.textContent = `WAVE ${monsters.wave + 1}`;
@@ -1063,7 +1076,9 @@ function animate(now) {
 
   if (assetsReady) {
     const mods = progression.getModifiers();
-    weather.update(dt, player.root.position, player, monsters.monsters);
+    // The tutorial clearing has its own weather: none. These systems start with
+    // the real forest so nothing can hurt or distract a first-time player.
+    if (!tutorial.active) weather.update(dt, player.root.position, player, monsters.monsters);
 
     if (explosionAnim > 0) {
       explosionAnim += dt * 2.4;
@@ -1083,12 +1098,14 @@ function animate(now) {
       secondsSincePlant += dt;
       if (webShotCooldownTimer > 0) webShotCooldownTimer = Math.max(0, webShotCooldownTimer - dt);
 
-      progression.update(dt);
+      if (!tutorial.active) progression.update(dt);
       world.setNatureShieldActive(mods.natureShieldActive, player.root.position);
-      healthSystem.regenerate(dt, mods.treeRegenPerSec);
-      healthSystem.update(dt, monsters.wave);
-      if (healthSystem.displayedOxygen <= 0) {
-        showDeathScreen(`Oxygen ran out in wave ${monsters.wave}.`);
+      if (!tutorial.active) {
+        healthSystem.regenerate(dt, mods.treeRegenPerSec);
+        healthSystem.update(dt, monsters.wave);
+        if (healthSystem.displayedOxygen <= 0) {
+          showDeathScreen(`Oxygen ran out in wave ${monsters.wave}.`);
+        }
       }
       const forest = healthSystem.getBuffs();
       const statsNow = healthSystem.getStats();
@@ -1135,6 +1152,7 @@ function animate(now) {
       world.update(dt, mods);
       webSystem.updateRestraintWebs(dt);
       tutorial.update(dt, player, webSystem, monsters, camera);
+      tutorialLevel.update(dt);
     } else if (player.mixer && !rewardOpen) {
       player.mixer.update(dt);
       world.update(dt, mods);

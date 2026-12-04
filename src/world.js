@@ -696,6 +696,54 @@ export class ForestWorld {
     return meshes;
   }
 
+  /**
+   * Winter cover: lerps every tree, rock, bush and branch material toward snow
+   * white so a snowfall visibly settles on the forest over time.
+   */
+  setSnowCover(amount) {
+    const a = Math.max(0, Math.min(1, amount));
+    if (Math.abs(a - (this._snowAmount || 0)) < 0.015) return;
+    this._snowAmount = a;
+    if (!this._snowMats) this._snowMats = this._collectSnowMaterials();
+    const snow = this._snowColor || (this._snowColor = new THREE.Color('#eef5ff'));
+    for (const [mat, base] of this._snowMats) {
+      mat.color.copy(base).lerp(snow, a * 0.62);
+    }
+  }
+
+  _collectSnowMaterials() {
+    const mats = new Map();
+    const addMesh = (mesh) => {
+      if (!mesh) return;
+      const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const m of list) {
+        if (m && m.color && !mats.has(m)) mats.set(m, m.color.clone());
+      }
+    };
+    for (const group of this.treeInstancedMeshes || []) {
+      for (const mesh of group) addMesh(mesh);
+    }
+    const pools = [
+      ...(this._rockPools || []),
+      ...(this._deadPools || []),
+      ...(this._bambooPools || []),
+      ...(this._plantPools || []),
+      ...(this._flowerPools || []),
+      this._bushPool,
+      this._mushroomPool,
+    ];
+    for (const pool of pools) {
+      if (!pool) continue;
+      for (const mesh of pool.meshes) addMesh(mesh);
+    }
+    if (this.mainTree && this.mainTree.meshGroup) {
+      this.mainTree.meshGroup.traverse((o) => {
+        if (o.isMesh) addMesh(o);
+      });
+    }
+    return mats;
+  }
+
   notifyTreeUpdated(tree) {
     if (!tree) return;
     this.animatingTrees.add(tree);

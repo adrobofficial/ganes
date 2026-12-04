@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createTerrain, getTerrainHeight } from './terrain.js';
 import { ForestHealthSystem } from './forestHealth.js?v=trees2';
 import { ForestWorld } from './world.js?v=grow2';
-import { MonsterManager } from './monsters.js?v=snap4';
+import { MonsterManager } from './monsters.js?v=snap5';
 import { WebSystem } from './web.js?v=phys1';
 import { PlayerController } from './player.js';
 import { ThirdPersonCamera } from './camera.js';
@@ -11,10 +11,11 @@ import { WildlifeManager } from './animals.js';
 import {
   ProgressionSystem,
   POINT_REWARDS,
-} from './progression.js?v=fix2';
+} from './progression.js?v=fix3';
 import { Minimap } from './minimap.js';
 import { createMarsBiodome } from './biodome.js?v=dome2';
 import { GameAudio } from './audio.js?v=snap1';
+import { WeatherSystem } from './weather.js?v=w1';
 
 window.__gameModuleLoaded = true;
 
@@ -25,6 +26,7 @@ const speedValueEl = document.getElementById('speed-value');
 const swingStatusEl = document.getElementById('swing-status');
 const plantStatusEl = document.getElementById('plant-status');
 const tetherStatusEl = document.getElementById('tether-status');
+const weatherChipEl = document.getElementById('weather-chip');
 const overlayEl = document.getElementById('overlay');
 const overlaySubtitleEl = document.getElementById('overlay-subtitle');
 const loadingWrapEl = document.getElementById('loading-wrap');
@@ -198,6 +200,20 @@ const effects = new SpeedEffects(scene, speedCanvas);
 const minimap = new Minimap(document.getElementById('minimap-canvas'));
 const gameAudio = new GameAudio();
 
+// Weather events: snow and strong wind roll in for a while, the clear sky is
+// the main weather and lasts much longer.
+const weather = new WeatherSystem(scene, world, sunLight, hemiLight);
+weather.onEvent = (state, duration) => {
+  if (state === 'winter') {
+    showAlert(`Snowfall rolls in for ${Math.round(duration)}s — trees and movement slow down.`, 'info', 3200);
+  } else {
+    showAlert('A strong wind rises — it pushes your swing.', 'info', 3200);
+  }
+};
+weather.onEventEnd = (state) => {
+  showAlert(state === 'wind' ? 'The wind dies down.' : 'The snow eases off.', 'info', 2200);
+};
+
 // Tree Planting 3D Preview Ring + Ghost Trunk
 const plantPreviewGroup = new THREE.Group();
 const previewRingGeo = new THREE.RingGeometry(1.8, 2.35, 32);
@@ -310,9 +326,13 @@ function rewardStatHtml(card) {
 
 function rewardPipsHtml(card) {
   if (!card.maxLevel) return '';
+  // Pips show the level the upgrade is at right now, plus one glowing pip for
+  // the level this pick would add — the card never looks already upgraded.
+  const owned = card.fromLevel != null ? card.fromLevel : Math.max(0, card.level - 1);
   const pips = [];
   for (let i = 1; i <= card.maxLevel; i++) {
-    pips.push(`<span class="reward-pip${i <= card.level ? ' on' : ''}"></span>`);
+    const cls = i <= owned ? ' on' : i === card.level ? ' next' : '';
+    pips.push(`<span class="reward-pip${cls}"></span>`);
   }
   return `<span class="reward-pips" aria-hidden="true">${pips.join('')}</span>`;
 }
@@ -591,6 +611,8 @@ function anchorTetheredMonster() {
     showAlert('Aim at the ground and click', 'warn', 1200);
     return;
   }
+  const ropeCap = mods.ropeCapacity || 2;
+  const need = monster.tiesNeeded || 2;
   const rope = monsters.restrainMonster(monster, anchorInfo.pos, anchorInfo.tree, mods, {
     bone: webSystem.tetherBone,
     local: webSystem.tetherLocal,
@@ -598,7 +620,13 @@ function anchorTetheredMonster() {
   if (!rope) {
     monsters.setTetheredToPlayer(monster, false);
     webSystem.clearMonsterTether();
-    showAlert(`This one already has all ${monster.tiesNeeded || 2} ropes!`, 'warn', 1600);
+    showAlert(
+      ropeCap < need
+        ? `All ${ropeCap} ropes out — this one needs ${need}. Upgrade Rope Capacity!`
+        : `This one already has all ${need} ropes!`,
+      'warn',
+      1800
+    );
     return;
   }
   if (!rope.justAdded) {
@@ -616,9 +644,13 @@ function anchorTetheredMonster() {
     progression.recordRestraint();
   }
 
-  const need = monster.tiesNeeded || 2;
   const missing = Math.max(0, need - monster.tieCount);
-  const ropeState = missing > 0 ? `Tie ${missing} more to wear it down.` : 'All ropes set — it is breaking.';
+  const ropeState =
+    missing > 0
+      ? ropeCap < need
+        ? `Your ${ropeCap} ropes cannot hold ${need} — they will snap. Upgrade Rope Capacity!`
+        : `Tie ${missing} more to wear it down.`
+      : 'All ropes set — it is breaking.';
   const where = anchorInfo.type === 'tree' ? 'Rope tied to a tree.' : 'Staked to the ground.';
   showAlert(`${where} (${monster.tieCount}/${need} ropes) ${ropeState}`, 'info', 2200);
 }
@@ -908,6 +940,13 @@ function updateHUD(mods) {
       ? 'The trees keep the air breathable'
       : 'Oxygen is dropping';
 
+  if (weatherChipEl) {
+    const label = weather.label;
+    if (weatherChipEl.textContent !== label) weatherChipEl.textContent = label;
+    weatherChipEl.classList.toggle('winter', weather.state === 'winter');
+    weatherChipEl.classList.toggle('wind', weather.state === 'wind');
+  }
+
   // Tether budget: how many monsters can be tied at once, right in the HUD.
   const tied = monsters.getRestrainedCount();
   const tetherCap = mods ? mods.maxRestrainedMonsters : 3;
@@ -966,6 +1005,7 @@ function animate(now) {
 
   if (assetsReady) {
     const mods = progression.getModifiers();
+    weather.update(dt, player.root.position, player, monsters.monsters);
 
     if (explosionAnim > 0) {
       explosionAnim += dt * 2.4;
@@ -1007,7 +1047,16 @@ function animate(now) {
         mods.jumpPowerMult *= choke;
       }
       const oxy = statsNow.oxygen;
-      scene.fog.density = 0.00042 + (1 - Math.min(1, oxy / 0.45)) * 0.0011;
+      scene.fog.density = (0.00042 + (1 - Math.min(1, oxy / 0.45)) * 0.0011) * weather.fogMult;
+
+      // Weather: winter slows walking, swinging and tree growth; the wind
+      // pushes on the character while swinging.
+      mods.moveMult *= weather.moveMult;
+      mods.maxAirSpeedMult *= weather.swingMult;
+      mods.airControlMult *= weather.airControlMult;
+      mods.treeGrowthSpeedMult *= weather.growthMult;
+      mods.windX = weather.windX;
+      mods.windZ = weather.windZ;
 
       const fallSpeed = Math.max(0, -player.velocity.y);
       player.update(dt, input, camera, mods);
@@ -1065,7 +1114,7 @@ function animate(now) {
       );
       if (monsterTarget) {
         crosshairEl.classList.add('monster-target');
-        swingStatusEl.textContent = `LMB: TETHER · ${monsterTarget.tiesNeeded || 2} ROPES`;
+        swingStatusEl.textContent = `LMB: TETHER · NEEDS ${monsterTarget.tiesNeeded || 2} ROPES`;
         swingStatusEl.classList.add('active');
       } else {
         const canAttach =

@@ -13,6 +13,19 @@ export const POINT_REWARDS = {
   plantTree: 25,
 };
 
+// How many ropes it takes to wear a giant down. Two ropes hold the early,
+// lighter giants; every HP tier past that adds one rope, so the deeper waves
+// need Rope Capacity upgrades to be tied down at all.
+export const ROPE_HP_TIERS = [150, 260, 400];
+
+export function ropesForHp(hp) {
+  let ropes = 2;
+  for (const tier of ROPE_HP_TIERS) {
+    if (hp >= tier) ropes++;
+  }
+  return ropes;
+}
+
 // Card rarity follows the level a pick would reach: the deeper you go into an
 // upgrade, the rarer (and shinier) the reward card.
 export function rarityForLevel(level) {
@@ -41,11 +54,11 @@ export const UPGRADE_CATEGORIES = [
       },
       {
         id: 'deepBind',
-        name: 'Deep Bind',
-        desc: 'Tie extra ropes to one monster.',
-        stat: (lv) => lv,
-        statUnit: ' extra ropes',
-        effectLabel: () => `+1 Extra Rope`,
+        name: 'Rope Capacity',
+        desc: 'Tie one more rope on a single monster. The base is 2.',
+        stat: (lv) => 2 + lv,
+        statUnit: ' ropes',
+        effectLabel: (lv) => `Max ${2 + lv} Ropes`,
       },
     ],
   },
@@ -270,7 +283,8 @@ export class ProgressionSystem {
           name: up.name,
           desc: up.desc,
           effect: up.effectLabel(lv + 1),
-          levelLabel: `LV ${lv + 1}`,
+          levelLabel: lv > 0 ? `LV ${lv} → ${lv + 1}` : 'LV 1',
+          fromLevel: lv,
           level: lv + 1,
           maxLevel: 5,
           before: up.stat(lv),
@@ -301,6 +315,16 @@ export class ProgressionSystem {
 
     const picked = [];
     const bag = pool.slice();
+    // Safety net: once the wave's giants need more ropes than the player can
+    // tie, the Rope Capacity card is always one of the three offers, so the
+    // run cannot stall on an unwinnable tie.
+    const early = wave <= 2 ? 0.7 : wave === 3 ? 0.85 : 1;
+    const waveHp = 110 * early * (1 + Math.max(0, wave - 3) * 0.16);
+    const ropeShort = 2 + (this.upgrades.deepBind || 0) < ropesForHp(waveHp);
+    if (ropeShort) {
+      const ropeIdx = bag.findIndex((c) => c.id === 'deepBind');
+      if (ropeIdx >= 0) picked.push(bag.splice(ropeIdx, 1)[0]);
+    }
     while (picked.length < 3 && bag.length > 0) {
       const total = bag.reduce((sum, card) => sum + card.weight, 0);
       let roll = Math.random() * total;
@@ -383,7 +407,8 @@ export class ProgressionSystem {
       maxWebRange: 108 + (u.webRange || 0) * 14,
       webShootCooldown: Math.max(0.06, 0.32 * (1 - (u.webReload || 0) * 0.14)),
       maxRestrainedMonsters: 3,
-      deepBindLevel: u.deepBind || 0,
+      // Ropes that can hang on one monster at the same time. Base is 2.
+      ropeCapacity: 2 + (u.deepBind || 0),
       subdueSpeedMult: 1 + (u.webStrength || 0) * 0.15,
       heavySubdueMult: 1 + (u.heavyRestraint || 0) * 0.18,
       treeStrainMult: 1,

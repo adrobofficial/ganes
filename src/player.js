@@ -161,6 +161,8 @@ export class PlayerController {
     const jumpMult = modifiers ? modifiers.jumpPowerMult : 1;
     const dragMult = modifiers ? modifiers.airDragMult : 1;
     const moveMult = modifiers && modifiers.moveMult ? modifiers.moveMult : 1;
+    const windX = modifiers ? modifiers.windX || 0 : 0;
+    const windZ = modifiers ? modifiers.windZ || 0 : 0;
 
     // Camera-relative horizontal movement direction
     camera.getWorldDirection(this._camForward);
@@ -189,6 +191,11 @@ export class PlayerController {
       // --- WEB SWINGING PHYSICS ---
       this.isGrounded = false;
       this.velocity.y -= GRAVITY * dt;
+      // A strong wind blows in one direction and shoves the swing with it.
+      if (windX || windZ) {
+        this.velocity.x += windX * dt;
+        this.velocity.z += windZ * dt;
+      }
 
       // Air steering & smooth swing pumping
       if (hasInput) {
@@ -246,6 +253,10 @@ export class PlayerController {
     } else {
       // --- FREE AIRBORNE MOVEMENT ---
       this.velocity.y -= GRAVITY * dt;
+      if (windX || windZ) {
+        this.velocity.x += windX * 0.4 * dt;
+        this.velocity.z += windZ * 0.4 * dt;
+      }
       if (hasInput) {
         const airAccel = (isSprinting ? 20 : 14) * airCtrlMult * moveMult;
         this.velocity.addScaledVector(this._moveDir, airAccel * dt);

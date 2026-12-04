@@ -16,11 +16,12 @@
   <rect x="3" y="3" width="106" height="106" rx="28" fill="url(#bg)"/>
   <rect x="3" y="3" width="106" height="106" rx="28" fill="url(#shine)"/>
   <rect x="4.5" y="4.5" width="103" height="103" rx="26.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="2.5"/>
-  <g filter="url(#ds)" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" fill="none" stroke-opacity="0.96">
-    <path d="M38 43 L51 53 M74 43 L61 53 M56 77 L56 66"/>
-    <circle cx="30" cy="34" r="11"/>
-    <circle cx="82" cy="34" r="11"/>
-    <circle cx="56" cy="88" r="11"/>
+  <g filter="url(#ds)" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.96">
+    <path d="M30 36 C48 46 64 46 82 36"/>
+    <path d="M30 52 C48 62 64 62 82 52"/>
+    <path d="M30 68 C48 78 64 78 82 68"/>
+    <path d="M30 36 C26 46 26 58 30 68"/>
+    <path d="M82 36 C86 46 86 58 82 68"/>
   </g>
-  <circle cx="56" cy="58" r="8" fill="#FFFFFF" filter="url(#ds)"/>
+  <circle cx="56" cy="52" r="7" fill="#FFFFFF" filter="url(#ds)"/>
 </svg>

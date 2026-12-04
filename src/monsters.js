@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { getTerrainHeight, HALF_WORLD, WORLD_SIZE } from './terrain.js';
+import { ropesForHp } from './progression.js?v=fix3';
 
 const MONSTER_CONFIGS = [
   { path: 'assets/mosnter1.glb', scale: 5.85, radius: 7.3, height: 26.3, hpMult: 1.0, spdMult: 1.0, dmgMult: 1.0 },
@@ -430,11 +431,9 @@ export class MonsterManager {
     const early = this.wave <= 2 ? 0.7 : this.wave === 3 ? 0.85 : 1;
     const waveScale = early * (1 + Math.max(0, this.wave - 3) * 0.16);
     const maxHp = 110 * cfg.hpMult * waveScale;
-    // Tough giants (the two heavy variants) always need a third rope: two are
-    // not enough to wear them down, so Multi-Web earns its keep. On top of
-    // that, HP grows with the wave, so once a monster's HP climbs past the
-    // threshold it also takes three ropes — two can no longer wear it down.
-    const tiesNeeded = (cfg.hpMult >= 1.4 || maxHp >= 160) ? 3 : 2;
+    // More HP means more rope: the giants that grow with the waves need the
+    // player to upgrade Rope Capacity, or their ropes just snap.
+    const tiesNeeded = ropesForHp(maxHp);
     const speed = (8.2 + Math.min(4.2, Math.max(0, this.wave - 2) * 0.4)) * cfg.spdMult * (this.wave <= 2 ? 0.94 : 1);
     const damage = 18 * cfg.dmgMult * early * (1 + Math.max(0, this.wave - 2) * 0.16);
 
@@ -709,13 +708,16 @@ export class MonsterManager {
     const ropes = monster.restrained && monster.restrained.ropes ? monster.restrained.ropes.length : 0;
     const damaged = monster.health < monster.maxHealth * 0.99;
     const ropeNeed = Math.max(2, monster.tiesNeeded || 2);
+    const ropeCap = Math.max(2, monster.ropeCapacity || 2);
     const label = monster.downed
       ? 'FALLING'
       : monster.tetheredToPlayer
         ? `HELD · ${ropes}/${ropeNeed}`
         : ropes > 0
           ? ropes < ropeNeed
-            ? `TIE ${ropeNeed - ropes} MORE · ${ropes}/${ropeNeed}`
+            ? ropes >= ropeCap
+              ? `NEED ${ropeNeed} ROPES · CAP ${ropeCap}`
+              : `TIE ${ropeNeed - ropes} MORE · ${ropes}/${ropeNeed}`
             : `${monster.restraintLevel > 0.72 ? 'BOUND' : 'STRAIN'} · ${ropes}/${ropeNeed}`
           : damaged
             ? `WEAKENED · ${ropeNeed} ROPES`
@@ -1177,17 +1179,20 @@ export class MonsterManager {
         hold += rope.tension;
       }
 
-      const singleRope = ropes.length === 1;
-      if (singleRope) {
-        if (rope.tension > 0.35) {
-          const strengthScale = Math.max(0.75, (rope.strength || 16) / 16);
-          const pullRate = ((m.isStrong ? 1.55 : 1.2) * (m.phys ? m.phys.struggle : 1)) / strengthScale;
-          rope.breakMeter = (rope.breakMeter || 0) + (rope.tension - 0.25) * pullRate * dt;
-        } else {
-          rope.breakMeter = Math.max(0, (rope.breakMeter || 0) - dt * 0.12);
-        }
+      // A giant with fewer ropes on it than its HP demands puts the whole load
+      // on every rope: it heats, frays and finally snaps, so the giant breaks
+      // free instead of being worn down. With enough ropes the strain is
+      // shared and only a hard struggle can pop one.
+      const need = Math.max(2, m.tiesNeeded || 2);
+      const tied = Math.max(1, ropes.length);
+      const overload = need / tied;
+      const strengthScale = Math.max(0.75, (rope.strength || 16) / 16);
+      const strainRate =
+        (0.35 * (m.isStrong ? 1.45 : 1.15) * (m.phys ? m.phys.struggle : 1) * overload) / strengthScale;
+      if (rope.tension > 0.3) {
+        rope.breakMeter = (rope.breakMeter || 0) + (rope.tension - 0.22) * strainRate * dt;
       } else {
-        rope.breakMeter = Math.max(0, (rope.breakMeter || 0) - dt * 0.25);
+        rope.breakMeter = Math.max(0, (rope.breakMeter || 0) - dt * (overload > 1 ? 0.04 : 0.25));
       }
       if (rope.breakMeter >= 1) {
         this._breakRope(m, ropes, ri);
@@ -1408,9 +1413,9 @@ export class MonsterManager {
     if (!monster || monster.dead) return null;
     if (!monster.restrained.ropes) monster.restrained.ropes = [];
     const ropes = monster.restrained.ropes;
-    // Deep Bind lets the player stack extra ropes beyond the monster's
-    // required count, speeding up the subdue.
-    const maxRopes = Math.max(2, monster.tiesNeeded || 2) + (modifiers ? (modifiers.deepBindLevel || 0) : 0);
+    // How many ropes can hang on this one at once: Rope Capacity, base 2.
+    const maxRopes = Math.max(2, modifiers ? modifiers.ropeCapacity || 2 : 2);
+    monster.ropeCapacity = maxRopes;
     if (ropes.length >= maxRopes) return null;
 
     const bone = stickLocal && stickLocal.local ? stickLocal.bone || null : null;

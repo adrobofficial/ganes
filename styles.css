@@ -1483,6 +1483,12 @@ html, body {
   box-shadow: 0 0 8px color-mix(in srgb, var(--card-accent, #7dff9c) 60%, transparent);
 }
 
+/* The pip this pick would add: outlined, not filled. */
+.reward-pip.next {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--card-accent, #7dff9c);
+}
+
 @media (max-width: 900px) {
   .reward-title {
     font-size: 30px;
@@ -2177,6 +2183,26 @@ body.loading-ui #controls-hint {
 
 #hud .hud-tether.full {
   color: #ffd166;
+}
+
+/* Current weather event, bottom-right under the tether budget. */
+#hud .hud-weather {
+  margin-top: 3px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: rgba(214, 235, 226, 0.62);
+  transition: color 0.5s ease;
+}
+
+#hud .hud-weather.winter {
+  color: #bfe6ff;
+  text-shadow: 0 0 10px rgba(150, 210, 255, 0.55);
+}
+
+#hud .hud-weather.wind {
+  color: #d8f5ff;
+  text-shadow: 0 0 10px rgba(190, 240, 255, 0.55);
 }
 
 /* Toasts sit above the control legend so the upper play field stays clear. */

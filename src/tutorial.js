@@ -1,37 +1,23 @@
 /**
- * First-run tutorial: a calm clearing, a glowing target and three plain-text
- * steps that finish themselves when the player performs the action. No buttons
+ * First-run tutorial: a calm clearing, a glowing giant and a single plain-text
+ * lesson that finishes itself when the player performs the action. No buttons
  * and no menus — the card says what to do, the beacon shows where, and the bar
  * fills as the action happens.
  */
 
 const STEPS = [
   {
-    id: 'web',
-    title: 'THROW A WEB',
-    sub: 'Aim at the glowing tree until the crosshair turns green, then hold LEFT CLICK to fire a web.',
-    keys: ['MOUSE — AIM', 'LEFT CLICK — HOLD'],
-    idle: 'Aim at the glowing tree.',
-  },
-  {
-    id: 'swing',
-    title: 'SWING',
-    sub: 'Keep holding LEFT CLICK and steer with W A S D. The bar fills as you swing at speed.',
-    keys: ['HOLD — LEFT CLICK', 'STEER — W A S D'],
-    idle: 'Hold your web and lean into the swing.',
-  },
-  {
     id: 'tie',
     title: 'TIE DOWN THE GIANT',
-    sub: 'Aim at the giant — the crosshair turns red — and hold LEFT CLICK to throw a rope. Then aim at the ground and click to pin it down.',
-    keys: ['ROPE — LMB ON GIANT', 'PIN — LMB ON GROUND'],
-    idle: 'Look for the giant ahead.',
+    sub: 'Aim at the glowing giant and hold LEFT CLICK to throw a rope. Then aim at the ground and click to pin it down.',
+    keys: ['MOUSE — AIM', 'LEFT CLICK — HOLD', 'LEFT CLICK — PIN'],
+    idle: 'Aim at the glowing giant and hold LEFT CLICK.',
   },
 ];
 
 export const TUTORIAL_STEP_COUNT = STEPS.length;
 
-const STEP_PAUSE = 0.6;
+const STEP_PAUSE = 1.8;
 
 export class TutorialSystem {
   constructor(monsters, level = null) {
@@ -42,7 +28,6 @@ export class TutorialSystem {
     this.active = false;
     this.step = 0;
     this.stepTimer = 0;
-    this.swingTimer = 0;
     this.pendingSpawn = false;
     this.playerPos = null;
     this.onFinish = null;
@@ -66,7 +51,6 @@ export class TutorialSystem {
     this.active = true;
     this.step = 0;
     this.stepTimer = 0;
-    this.swingTimer = 0;
     this._transition = 0;
     // The practice giant is placed on the first updated frame, when the camera
     // already looks at the world (so it lands in front of the player).
@@ -106,7 +90,9 @@ export class TutorialSystem {
     const step = STEPS[this.step];
     if (!step) return;
     if (this.kickerEl) {
-      this.kickerEl.textContent = `TUTORIAL · STEP ${this.step + 1} OF ${STEPS.length}`;
+      // A single-step lesson has nothing to count, so it just says TUTORIAL.
+      this.kickerEl.textContent =
+        STEPS.length > 1 ? `TUTORIAL · STEP ${this.step + 1} OF ${STEPS.length}` : 'TUTORIAL';
     }
     if (this.titleEl) this.titleEl.textContent = step.title;
     if (this.subEl) this.subEl.textContent = step.sub;
@@ -116,10 +102,13 @@ export class TutorialSystem {
         .join('');
     }
     if (this.dotsEl) {
-      this.dotsEl.innerHTML = STEPS.map(
-        (_s, i) =>
-          `<span class="tutorial-dot${i < this.step ? ' done' : i === this.step ? ' now' : ''}"></span>`
-      ).join('');
+      this.dotsEl.innerHTML =
+        STEPS.length > 1
+          ? STEPS.map(
+              (_s, i) =>
+                `<span class="tutorial-dot${i < this.step ? ' done' : i === this.step ? ' now' : ''}"></span>`
+            ).join('')
+          : '';
     }
     this._setCoach(step.idle, 0);
     if (!initial && this.overlay) {
@@ -133,7 +122,11 @@ export class TutorialSystem {
   _complete() {
     if (this._transition > 0) return;
     this._transition = STEP_PAUSE;
-    this._setCoach('Done — nice.', 1);
+    // The praise takes over the card, so the first tie ends with the lesson
+    // said plainly instead of a small line under the old instruction.
+    if (this.titleEl) this.titleEl.textContent = 'NICE — YOUR FIRST GIANT!';
+    if (this.subEl) this.subEl.textContent = 'The forest is yours now — wave 1 is coming.';
+    this._setCoach('Get ready — the forest is waking up.', 1);
     if (this.innerEl) this.innerEl.classList.add('done');
   }
 
@@ -208,37 +201,10 @@ export class TutorialSystem {
     if (!step) return;
     this.stepTimer += dt;
 
-    if (step.id === 'web') {
-      if (webSystem.isAttached || webSystem.tetheredMonster) {
-        this._complete();
-        return;
-      }
-      const attached = webSystem.isAttached ? 1 : 0;
-      this._setCoach(step.idle, attached);
-      return;
-    }
-
-    if (step.id === 'swing') {
-      const speed = player.getHorizontalSpeed ? player.getHorizontalSpeed() : 0;
-      if (webSystem.isAttached) {
-        this.swingTimer += dt * (speed > 9 ? 1 : 0.35);
-        this._setCoach(
-          `Swing speed ${Math.round(Math.min(1, this.swingTimer / 1.1) * 100)}% — keep holding.`,
-          this.swingTimer / 1.1
-        );
-      } else {
-        this.swingTimer = Math.max(0, this.swingTimer - dt * 0.5);
-        this._setCoach('Grab the glowing tree again with LEFT CLICK.', this.swingTimer / 1.1);
-      }
-      if (this.swingTimer > 1.1) this._complete();
-      return;
-    }
-
     if (step.id === 'tie') {
       const list = monsters && monsters.monsters ? monsters.monsters : [];
       const giant = this._tutorialGiant();
-      if (giant) {
-        this.level &&
+      if (giant && this.level) {
         this.level.aimAt({ x: giant.pos.x, y: giant.pos.y, z: giant.pos.z, ringY: 7 });
       }
       for (let i = 0; i < list.length; i++) {
@@ -249,12 +215,13 @@ export class TutorialSystem {
           this._complete();
           return;
         }
-        const ties = m.tieCount || 0;
-        if (ties > 0) {
-          this._setCoach('Now aim at the ground and click to pin the rope.', 0.6);
-        } else {
-          this._setCoach('Aim at the giant and hold LEFT CLICK.', 0.15);
-        }
+      }
+      // Once the rope is on the giant the lesson moves on to the anchor, so the
+      // card always names the next click instead of repeating the last one.
+      if (webSystem && webSystem.tetheredMonster) {
+        this._setCoach('Rope on. Now aim at the ground and click to pin it down.', 0.6);
+      } else {
+        this._setCoach(step.idle, 0.15);
       }
       return;
     }

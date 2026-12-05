@@ -1024,7 +1024,7 @@ function updateHUD(mods) {
   if (tutorial.active) {
     lastCountdownSec = -1;
     waveNumberEl.textContent = 'TUTORIAL';
-    waveDetailEl.textContent = `Step ${tutorial.step + 1} of ${tutorial.steps.length}`;
+    waveDetailEl.textContent = 'Hold LEFT CLICK on the giant';
   } else if (monsters.waveState === 'countdown') {
     const sec = Math.ceil(monsters.countdownTimer);
     waveNumberEl.textContent = `WAVE ${monsters.wave + 1}`;

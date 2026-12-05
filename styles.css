@@ -142,6 +142,11 @@ body.tutorial-mode #weather-vignette {
   margin-top: 10px;
 }
 
+/* A one-lesson tutorial has no progress dots to show. */
+.tutorial-dots:empty {
+  display: none;
+}
+
 .tutorial-dot {
   width: 22px;
   height: 4px;

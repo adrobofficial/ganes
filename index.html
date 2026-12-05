@@ -66,16 +66,17 @@
     <div id="alert-banner" class="alert-banner hidden"></div>
   </div>
 
-  <!-- Tutorial: clean plain-text instructions, no buttons and no menu -->
+  <!-- Tutorial: one line and one big left-click icon, nothing else -->
   <div id="tutorial-overlay" class="tutorial hidden" aria-live="polite">
     <div class="tutorial-inner">
       <div class="tutorial-kicker" id="tutorial-kicker">TUTORIAL</div>
       <div class="tutorial-title" id="tutorial-title">THROW A ROPE</div>
-      <div class="tutorial-sub" id="tutorial-sub">Press LEFT CLICK on the glowing monster to throw a rope and tie it down.</div>
-      <div class="tutorial-keys" id="tutorial-keys"></div>
+      <svg class="tutorial-mouse" viewBox="0 0 64 92" role="img" aria-label="Left mouse button">
+        <path class="mouse-body" d="M32 4c-14 0-25 11-25 25v34c0 14 11 25 25 25s25-11 25-25V29C57 15 46 4 32 4Z" />
+        <path class="mouse-left" d="M31 6C18 6 9 17 9 30v9h22Z" />
+        <path class="mouse-split" d="M32 5v36M8 40h48" />
+      </svg>
       <div class="tutorial-progress"><div class="tutorial-progress-fill" id="tutorial-progress-fill"></div></div>
-      <div class="tutorial-coach" id="tutorial-coach">Press LEFT CLICK on the glowing monster.</div>
-      <div class="tutorial-dots" id="tutorial-dots"></div>
     </div>
   </div>
 

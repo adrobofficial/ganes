@@ -51,8 +51,8 @@ body.tutorial-mode #weather-vignette {
 }
 
 .tutorial-inner {
-  width: min(420px, calc(100vw - 40px));
-  padding: 14px 26px 16px;
+  width: min(340px, calc(100vw - 40px));
+  padding: 13px 20px 15px;
   text-align: center;
   border-radius: 16px;
   border: 1px solid rgba(190, 242, 100, 0.34);
@@ -65,6 +65,16 @@ body.tutorial-mode #weather-vignette {
 .tutorial-inner.done {
   border-color: rgba(214, 255, 130, 0.95);
   box-shadow: 0 0 0 1px rgba(190, 242, 100, 0.45), 0 0 46px rgba(163, 230, 53, 0.5);
+}
+
+/* The praise line is longer than the lesson title, so it shrinks to fit. */
+.tutorial-inner.done .tutorial-title {
+  font-size: 17px;
+  letter-spacing: 0.04em;
+}
+
+.tutorial-inner.done .tutorial-mouse {
+  opacity: 0.3;
 }
 
 .tutorial-kicker {
@@ -83,34 +93,43 @@ body.tutorial-mode #weather-vignette {
   text-shadow: 0 2px 14px rgba(163, 230, 53, 0.38);
 }
 
-.tutorial-sub {
-  margin-top: 6px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: rgba(230, 246, 216, 0.88);
+/* The lesson is one icon: a mouse with its left button lit and pulsing. */
+.tutorial-mouse {
+  display: block;
+  width: 62px;
+  height: 89px;
+  margin: 8px auto 2px;
 }
 
-.tutorial-keys {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 7px;
-  margin-top: 10px;
+.tutorial-mouse .mouse-body {
+  fill: rgba(7, 18, 11, 0.82);
+  stroke: rgba(190, 242, 100, 0.7);
+  stroke-width: 2.5;
 }
 
-.tutorial-key {
-  padding: 5px 10px;
-  border-radius: 7px;
-  border: 1px solid rgba(190, 242, 100, 0.35);
-  background: rgba(163, 230, 53, 0.12);
-  color: #e8ffc4;
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+.tutorial-mouse .mouse-left {
+  fill: #a3e635;
+  animation: lmb-press 1.35s ease-in-out infinite;
+}
+
+.tutorial-mouse .mouse-split {
+  fill: none;
+  stroke: rgba(190, 242, 100, 0.5);
+  stroke-width: 2;
+}
+
+@keyframes lmb-press {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 .tutorial-progress {
-  margin-top: 12px;
+  margin-top: 10px;
   height: 6px;
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.12);
@@ -124,44 +143,6 @@ body.tutorial-mode #weather-vignette {
   background: linear-gradient(90deg, #7dd43a, #d3ff8d);
   box-shadow: 0 0 12px rgba(163, 230, 53, 0.55);
   transition: width 0.18s ease;
-}
-
-.tutorial-coach {
-  margin-top: 8px;
-  min-height: 15px;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  color: #c6f07f;
-}
-
-.tutorial-dots {
-  display: flex;
-  gap: 6px;
-  justify-content: center;
-  margin-top: 10px;
-}
-
-/* A one-lesson tutorial has no progress dots to show. */
-.tutorial-dots:empty {
-  display: none;
-}
-
-.tutorial-dot {
-  width: 22px;
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.16);
-  transition: background 0.3s ease, box-shadow 0.3s ease;
-}
-
-.tutorial-dot.done {
-  background: rgba(163, 230, 53, 0.45);
-}
-
-.tutorial-dot.now {
-  background: #a3e635;
-  box-shadow: 0 0 12px rgba(163, 230, 53, 0.65);
 }
 
 #tutorial-overlay.pop .tutorial-inner {
@@ -195,13 +176,9 @@ body.tutorial-mode #weather-vignette {
     font-size: 19px;
   }
 
-  .tutorial-sub {
-    font-size: 11.5px;
-  }
-
-  .tutorial-key {
-    font-size: 9px;
-    padding: 4px 8px;
+  .tutorial-mouse {
+    width: 52px;
+    height: 75px;
   }
 }
 

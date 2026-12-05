@@ -1,19 +1,10 @@
 /**
- * First-run tutorial: a calm clearing, a glowing giant and a single plain-text
- * lesson that finishes itself when the player performs the action. No buttons
- * and no menus — the card says what to do, the beacon shows where, and the bar
- * fills as the action happens.
+ * First-run tutorial: a calm clearing, a glowing giant and one wordless lesson.
+ * The card shows a big left-click icon, the lesson title and a thin bar that
+ * fills when the player presses the button. No buttons and no menus here.
  */
 
-const STEPS = [
-  {
-    id: 'tie',
-    title: 'THROW A ROPE',
-    sub: 'Press LEFT CLICK on the glowing monster to throw a rope and tie it down.',
-    keys: ['LEFT CLICK — THROW & TIE'],
-    idle: 'Press LEFT CLICK on the glowing monster.',
-  },
-];
+const STEPS = [{ id: 'tie', title: 'THROW A ROPE' }];
 
 export const TUTORIAL_STEP_COUNT = STEPS.length;
 
@@ -32,18 +23,13 @@ export class TutorialSystem {
     this.playerPos = null;
     this.onFinish = null;
     this._transition = 0;
-    this._coach = '';
     this._progress = 0;
 
     this.overlay = document.getElementById('tutorial-overlay');
     this.innerEl = document.querySelector('#tutorial-overlay .tutorial-inner');
     this.kickerEl = document.getElementById('tutorial-kicker');
     this.titleEl = document.getElementById('tutorial-title');
-    this.subEl = document.getElementById('tutorial-sub');
-    this.keysEl = document.getElementById('tutorial-keys');
-    this.coachEl = document.getElementById('tutorial-coach');
     this.progressEl = document.getElementById('tutorial-progress-fill');
-    this.dotsEl = document.getElementById('tutorial-dots');
   }
 
   begin(camera, playerPos) {
@@ -77,10 +63,8 @@ export class TutorialSystem {
     this._aimBeacon();
   }
 
-  _setCoach(text, progress) {
-    this._coach = text;
+  _setProgress(progress) {
     this._progress = Math.max(0, Math.min(1, progress));
-    if (this.coachEl && this.coachEl.textContent !== text) this.coachEl.textContent = text;
     if (this.progressEl) {
       this.progressEl.style.width = `${Math.round(this._progress * 100)}%`;
     }
@@ -95,22 +79,7 @@ export class TutorialSystem {
         STEPS.length > 1 ? `TUTORIAL · STEP ${this.step + 1} OF ${STEPS.length}` : 'TUTORIAL';
     }
     if (this.titleEl) this.titleEl.textContent = step.title;
-    if (this.subEl) this.subEl.textContent = step.sub;
-    if (this.keysEl) {
-      this.keysEl.innerHTML = step.keys
-        .map((key) => `<span class="tutorial-key">${key}</span>`)
-        .join('');
-    }
-    if (this.dotsEl) {
-      this.dotsEl.innerHTML =
-        STEPS.length > 1
-          ? STEPS.map(
-              (_s, i) =>
-                `<span class="tutorial-dot${i < this.step ? ' done' : i === this.step ? ' now' : ''}"></span>`
-            ).join('')
-          : '';
-    }
-    this._setCoach(step.idle, 0);
+    this._setProgress(0);
     if (!initial && this.overlay) {
       // Re-trigger the small pop animation on every step change.
       this.overlay.classList.remove('pop');
@@ -125,8 +94,7 @@ export class TutorialSystem {
     // The praise takes over the card, so the first tie ends with the lesson
     // said plainly instead of a small line under the old instruction.
     if (this.titleEl) this.titleEl.textContent = 'NICE — YOUR FIRST MONSTER!';
-    if (this.subEl) this.subEl.textContent = 'The forest is yours now — wave 1 is coming.';
-    this._setCoach('Get ready — the forest is waking up.', 1);
+    this._setProgress(1);
     if (this.innerEl) this.innerEl.classList.add('done');
   }
 
@@ -216,7 +184,6 @@ export class TutorialSystem {
           return;
         }
       }
-      this._setCoach(step.idle, 0.15);
       return;
     }
   }

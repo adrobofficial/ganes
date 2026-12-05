@@ -16,8 +16,8 @@ import { Minimap } from './minimap.js';
 import { createMarsBiodome } from './biodome.js?v=dome2';
 import { GameAudio } from './audio.js?v=polish1';
 import { WeatherSystem } from './weather.js?v=w3';
-import { TutorialSystem } from './tutorial.js?v=tut6';
-import { TutorialLevel } from './tutorialLevel.js?v=tut6';
+import { TutorialSystem } from './tutorial.js?v=tut7';
+import { TutorialLevel } from './tutorialLevel.js?v=tut7';
 
 window.__gameModuleLoaded = true;
 

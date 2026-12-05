@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getTerrainHeight } from './terrain.js';
+import { getTerrainHeight, WORLD_SIZE } from './terrain.js';
 
 // The main weather is clear and lasts a long time. Winter and strong wind are
 // occasional events that roll in for a while, fade in/out, then clear up.
@@ -17,23 +17,6 @@ const COOL_SUN = new THREE.Color('#dfe9ff');
 const WORLD_FOOTPRINT_CAP = 260;
 const SNOW_PARTICLES = 2200;
 const WIND_PARTICLES = 900;
-
-// Soft round fade for the local snow blanket, so its square edge never shows.
-function makeRadialFade() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  // alphaMap reads the green channel, so the fade has to be grayscale.
-  const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, 'rgb(255, 255, 255)');
-  grad.addColorStop(0.7, 'rgb(240, 240, 240)');
-  grad.addColorStop(0.92, 'rgb(140, 140, 140)');
-  grad.addColorStop(1, 'rgb(0, 0, 0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(canvas);
-}
 
 function makeFootprintTexture() {
   const canvas = document.createElement('canvas');
@@ -85,9 +68,6 @@ export class WeatherSystem {
     this._baseSunColor = sunLight ? sunLight.color.clone() : new THREE.Color('#ffffff');
     this._baseHemiIntensity = hemiLight ? hemiLight.intensity : 1;
 
-    this._lastSnowPos = new THREE.Vector3(0, 0, 0);
-    this._lastSnowRebuild = 0;
-    this._lastCapUpdate = 0;
     this._groundTime = 0;
     this._groundNormalTick = 0;
     this._deformFrame = 0;
@@ -97,7 +77,6 @@ export class WeatherSystem {
 
     this._initSnowfall();
     this._initGroundSnow();
-    this._initTreeCaps();
     this._initFootprints();
   }
 
@@ -150,13 +129,13 @@ export class WeatherSystem {
   }
 
   _initGroundSnow() {
-    const segments = 60;
-    const size = 240;
+    // The blanket covers the whole arena, not a patch that follows the
+    // player: in winter the course itself is under snow.
+    const segments = 180;
+    const size = WORLD_SIZE;
     const geo = new THREE.PlaneGeometry(size, size, segments, segments);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
-    // Keep the plane's own grid offsets so the patch can be re-centred on the
-    // player while its vertices still follow the terrain.
     const base = new Float32Array(pos.count * 2);
     for (let i = 0; i < pos.count; i++) {
       base[i * 2] = pos.getX(i);
@@ -174,33 +153,13 @@ export class WeatherSystem {
       transparent: true,
       opacity: 0,
       depthWrite: false,
-      alphaMap: makeRadialFade(),
     });
     this.snowGround = new THREE.Mesh(geo, mat);
     this.snowGround.renderOrder = 1;
     this.snowGround.frustumCulled = false;
     this.snowGround.visible = false;
     this.scene.add(this.snowGround);
-  }
-
-  /** Snow caps that settle on every treetop as the winter deepens. */
-  _initTreeCaps() {
-    const geo = new THREE.SphereGeometry(1, 8, 5);
-    geo.scale(1, 0.5, 1);
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0xf8fcff,
-      roughness: 0.9,
-      metalness: 0,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-    });
-    this.treeCaps = new THREE.InstancedMesh(geo, mat, 360);
-    this.treeCaps.frustumCulled = false;
-    this.treeCaps.count = 0;
-    this.treeCaps.visible = false;
-    this.scene.add(this.treeCaps);
-    this._capDummy = new THREE.Object3D();
+    this._rebuildGroundSnow();
   }
 
   _initFootprints() {
@@ -282,12 +241,6 @@ export class WeatherSystem {
     this._updateGroundSnow(playerPos, monsters);
     this._updateFootprints(dt, playerPos, player, monsters);
     this._applyAtmosphere();
-
-    const now = performance.now();
-    if (now - this._lastCapUpdate > 220) {
-      this._lastCapUpdate = now;
-      this._updateTreeCaps(this.winter);
-    }
 
     // The whole terrain goes white, not just the patch around the player.
     if (this.terrain && this.terrain.userData.setSnow) {
@@ -387,13 +340,13 @@ export class WeatherSystem {
     attr.needsUpdate = true;
   }
 
-  _rebuildGroundSnow(playerPos) {
+  _rebuildGroundSnow() {
     const geo = this.snowGround.geometry;
     const pos = geo.attributes.position;
     const base = geo.userData.gridBase;
     for (let i = 0; i < pos.count; i++) {
-      const x = playerPos.x + base[i * 2];
-      const z = playerPos.z + base[i * 2 + 1];
+      const x = base[i * 2];
+      const z = base[i * 2 + 1];
       this._groundWorldX[i] = x;
       this._groundWorldZ[i] = z;
       this._groundTerrainY[i] = getTerrainHeight(x, z);
@@ -407,15 +360,6 @@ export class WeatherSystem {
     this.snowGround.visible = visible;
     this.snowGround.material.opacity = Math.min(0.95, this.winter * 0.98);
     if (!visible) return;
-
-    const now = performance.now();
-    const moved =
-      Math.hypot(playerPos.x - this._lastSnowPos.x, playerPos.z - this._lastSnowPos.z) > 8;
-    if (moved || now - this._lastSnowRebuild > 420) {
-      this._lastSnowRebuild = now;
-      this._lastSnowPos.copy(playerPos);
-      this._rebuildGroundSnow(playerPos);
-    }
 
     // The deformation is half-rate: it still reads as soft snow at 30 fps and
     // halves the per-frame vertex work.
@@ -468,39 +412,6 @@ export class WeatherSystem {
     pos.needsUpdate = true;
     this._groundNormalTick = (this._groundNormalTick + 1) % 8;
     if (this._groundNormalTick === 0) geo.computeVertexNormals();
-  }
-
-  _updateTreeCaps(amount) {
-    this.treeCaps.visible = amount > 0.03;
-    this.treeCaps.material.opacity = Math.min(0.95, amount);
-    if (!this.treeCaps.visible) {
-      if (this.treeCaps.count !== 0) this.treeCaps.count = 0;
-      return;
-    }
-
-    const dummy = this._capDummy;
-    const max = this.treeCaps.instanceMatrix.count;
-    const trees = (this.world && this.world.trees) || [];
-    let n = 0;
-
-    const addCap = (tree) => {
-      if (!tree || !tree.alive || n >= max) return;
-      const g = tree.growAnim == null ? 1 : tree.growAnim;
-      if (g < 0.45) return;
-      const h = tree.height || 42;
-      const r = h * 0.2 * g;
-      dummy.position.set(tree.x, tree.y + h * 0.84 * g, tree.z);
-      dummy.rotation.set(0, tree.rotY || 0, 0);
-      dummy.scale.set(r, h * 0.075 * g + 0.3, r * 0.92);
-      dummy.updateMatrix();
-      this.treeCaps.setMatrixAt(n++, dummy.matrix);
-    };
-
-    for (let i = 0; i < trees.length; i++) addCap(trees[i]);
-    if (this.world && this.world.mainTree) addCap(this.world.mainTree);
-
-    this.treeCaps.count = n;
-    this.treeCaps.instanceMatrix.needsUpdate = true;
   }
 
   _addPrint(x, z, size, rotY, opacity = 0.72) {

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { createTerrain, getTerrainHeight } from './terrain.js';
 import { ForestHealthSystem } from './forestHealth.js?v=trees3';
-import { ForestWorld } from './world.js?v=grow4';
-import { MonsterManager } from './monsters.js?v=tut1';
+import { ForestWorld } from './world.js?v=grow5';
+import { MonsterManager } from './monsters.js?v=strain1';
 import { WebSystem } from './web.js?v=phys1';
 import { PlayerController } from './player.js';
 import { ThirdPersonCamera } from './camera.js';
@@ -15,7 +15,7 @@ import {
 import { Minimap } from './minimap.js';
 import { createMarsBiodome } from './biodome.js?v=dome2';
 import { GameAudio } from './audio.js?v=polish1';
-import { WeatherSystem } from './weather.js?v=w3';
+import { WeatherSystem } from './weather.js?v=w4';
 import { TutorialSystem } from './tutorial.js?v=tut7';
 import { TutorialLevel } from './tutorialLevel.js?v=tut7';
 

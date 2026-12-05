@@ -1197,6 +1197,28 @@ export class MonsterManager {
   }
 
   /**
+   * A rope that gives way decides the tie. If the squeeze already wore the
+   * giant below two ropes' worth of HP, the ropes take it down with them and
+   * the last of them fall away; a giant with more HP than that tears the rope
+   * off and keeps struggling with the ropes that are left.
+   */
+  _ropeGivesWay(m, ropes, index) {
+    const rope = ropes[index];
+    const twoRopes = (m.maxHealth * 2) / Math.max(2, m.tiesNeeded || 2);
+    const dx = rope.pos.x - m.pos.x;
+    const dz = rope.pos.z - m.pos.z;
+    const dirLen = Math.hypot(dx, dz) || 1;
+    this._breakRope(m, ropes, index);
+    if (m.downed || m.health >= twoRopes) return;
+    // The ropes won: the giant goes down while it is still strung up.
+    m.health = 0;
+    m.downed = true;
+    m.finalTimer = 1.0;
+    m.balance = 0;
+    this._spawnSnapBurst(m, dx / dirLen, dz / dirLen, 1.2);
+  }
+
+  /**
    * Ropes are springs on the tied bone. The giant still tries to walk
    * toward a tree. Where the rope is tied decides the pose: chest and arms
    * pitch it backward, one leg plants and yaws the body around that foot.
@@ -1255,23 +1277,22 @@ export class MonsterManager {
         hold += rope.tension;
       }
 
-      // A giant with fewer ropes on it than its HP demands puts the whole load
-      // on every rope: it heats, frays and finally snaps, so the giant breaks
-      // free instead of being worn down. With enough ropes the strain is
-      // shared and only a hard struggle can pop one.
+      // The rope has its own HP: every taut rope wears thin as the giant
+      // drags on it. A giant with fewer ropes on it than its HP demands puts
+      // the whole load on every rope, so the rope wears out fast and finally
+      // gives way. With enough ropes the strain is shared and only a long,
+      // hard struggle can pop one.
       const need = Math.max(2, m.tiesNeeded || 2);
       const tied = Math.max(1, ropes.length);
       const overload = need / tied;
       const strengthScale = Math.max(0.75, (rope.strength || 16) / 16);
       const strainRate =
         (0.35 * (m.isStrong ? 1.45 : 1.15) * (m.phys ? m.phys.struggle : 1) * overload) / strengthScale;
-      if (rope.tension > 0.3) {
-        rope.breakMeter = (rope.breakMeter || 0) + (rope.tension - 0.22) * strainRate * dt;
-      } else {
-        rope.breakMeter = Math.max(0, (rope.breakMeter || 0) - dt * (overload > 1 ? 0.04 : 0.25));
+      if (rope.tension > 0.2) {
+        rope.breakMeter = (rope.breakMeter || 0) + (rope.tension - 0.12) * strainRate * dt;
       }
       if (rope.breakMeter >= 1) {
-        this._breakRope(m, ropes, ri);
+        this._ropeGivesWay(m, ropes, ri);
         continue;
       }
 
@@ -1293,6 +1314,20 @@ export class MonsterManager {
 
     m.tieCount = ropes.length;
     if (ropes.length === 0) {
+      if (m.downed) {
+        // The last ropes fell away, but the giant stays down: the squeeze
+        // finished it, so it never gets back up.
+        const r0 = m.restrained;
+        r0.active = false;
+        r0.ropes.length = 0;
+        r0.tension = 0;
+        r0.fall = 1;
+        m.restraintLevel = 1;
+        m.balance = 0;
+        m.finalTimer -= dt;
+        if (m.finalTimer <= 0) this._killMonster(m);
+        return;
+      }
       this._releaseRestraint(m);
       if (this.onMonsterFreed) this.onMonsterFreed(m);
       return;
@@ -1322,13 +1357,14 @@ export class MonsterManager {
     const grip = (modifiers ? modifiers.subdueSpeedMult : 1) * (m.isStrong && modifiers ? modifiers.heavySubdueMult : 1);
     const restraint = (hold * (0.55 + 0.45 * spread) * grip) / (needed * (m.phys ? m.phys.mass : 1));
     m.restraintLevel = THREE.MathUtils.clamp(restraint, 0, 1.5);
-    const enoughRopes = ropes.length >= (m.tiesNeeded || 2);
-    // Missing a rope only pins the giant in place: its HP does not budge until
-    // every required rope is on it, so a heavy monster cannot be cheesed with
-    // two ties.
-    if (hold > 0.12 && enoughRopes) {
+    // Every taut rope drags HP out of the giant while the rope wears thin. A
+    // giant still short of ropes loses less per second, but a tie always
+    // hurts: it can never stand there only straining the rope for free.
+    const ropeNeed = Math.max(2, m.tiesNeeded || 2);
+    const share = Math.min(1, ropes.length / ropeNeed);
+    if (hold > 0.12) {
       const baseRate = Math.max(0.28, restraint * 0.36);
-      const hpDrain = m.maxHealth * baseRate * grip * dt;
+      const hpDrain = m.maxHealth * baseRate * grip * (0.4 + 0.6 * share) * dt;
       m.health = Math.max(0, m.health - hpDrain);
     }
     m.balance = m.maxHealth > 0 ? THREE.MathUtils.clamp(m.health / m.maxHealth, 0, 1) : 0;
@@ -1337,7 +1373,7 @@ export class MonsterManager {
       m.downed = true;
       m.finalTimer = 1.1;
       // Every rope was set when it broke: the stored tension lets go at once.
-      if (enoughRopes) {
+      if (ropes.length >= ropeNeed) {
         const dirLen = Math.hypot(ux, uz) || 1;
         this._spawnSnapBurst(m, ux / dirLen, uz / dirLen, Math.min(1.4, ropes.length / 2.2));
       }

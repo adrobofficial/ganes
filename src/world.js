@@ -708,8 +708,9 @@ export class ForestWorld {
   }
 
   /**
-   * Winter cover: lerps every tree, rock, bush and branch material toward snow
-   * white so a snowfall visibly settles on the forest over time.
+   * Winter cover: lerps the rocks, bushes and ground plants toward snow white
+   * so a snowfall visibly settles on the forest floor over time. Trees are left
+   * out: snow is on the ground, not on the treetops.
    */
   setSnowCover(amount) {
     const a = Math.max(0, Math.min(1, amount));
@@ -731,9 +732,6 @@ export class ForestWorld {
         if (m && m.color && !mats.has(m)) mats.set(m, m.color.clone());
       }
     };
-    for (const group of this.treeInstancedMeshes || []) {
-      for (const mesh of group) addMesh(mesh);
-    }
     const pools = [
       ...(this._rockPools || []),
       ...(this._deadPools || []),
@@ -746,11 +744,6 @@ export class ForestWorld {
     for (const pool of pools) {
       if (!pool) continue;
       for (const mesh of pool.meshes) addMesh(mesh);
-    }
-    if (this.mainTree && this.mainTree.meshGroup) {
-      this.mainTree.meshGroup.traverse((o) => {
-        if (o.isMesh) addMesh(o);
-      });
     }
     return mats;
   }

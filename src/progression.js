@@ -189,6 +189,9 @@ export class ProgressionSystem {
     // which wave they were last playing, so a reload resumes where they were.
     this.tutorialDone = false;
     this.currentWave = 0;
+    // Every tree the player planted, so a reload can grow the forest back
+    // instead of starting over with only the opening trees.
+    this.plantedTrees = [];
 
     for (const cat of UPGRADE_CATEGORIES) {
       for (const up of cat.upgrades) {
@@ -299,6 +302,33 @@ export class ProgressionSystem {
     if (w === this.currentWave) return;
     this.currentWave = w;
     this.save();
+  }
+
+  /** Remembers a planted tree so a reload can grow it back in place. */
+  recordPlantedTree(tree, isAncientSeed = false) {
+    if (!tree) return;
+    this.plantedTrees.push({
+      x: Math.round(tree.x * 10) / 10,
+      z: Math.round(tree.z * 10) / 10,
+      h: Math.round(tree.height || 46),
+      a: isAncientSeed ? 1 : 0,
+    });
+    // A long run can plant a lot; the oldest entries age out of the save.
+    if (this.plantedTrees.length > 400) this.plantedTrees.shift();
+    this.save();
+  }
+
+  /** Drops a tree from the save once it falls, so it stays fallen. */
+  forgetPlantedTree(tree) {
+    if (!tree) return;
+    for (let i = 0; i < this.plantedTrees.length; i++) {
+      const saved = this.plantedTrees[i];
+      if (Math.abs(saved.x - tree.x) < 1.5 && Math.abs(saved.z - tree.z) < 1.5) {
+        this.plantedTrees.splice(i, 1);
+        this.save();
+        return;
+      }
+    }
   }
 
   markTutorialDone() {
@@ -519,6 +549,7 @@ export class ProgressionSystem {
         legendaries: this.legendaries,
         tutorialDone: this.tutorialDone,
         wave: this.currentWave,
+        trees: this.plantedTrees,
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
     } catch {
@@ -542,6 +573,17 @@ export class ProgressionSystem {
       }
       if (typeof data.wave === 'number') {
         this.currentWave = Math.max(0, Math.floor(data.wave));
+      }
+      if (Array.isArray(data.trees)) {
+        this.plantedTrees = data.trees
+          .filter((t) => t && Number.isFinite(t.x) && Number.isFinite(t.z))
+          .slice(0, 400)
+          .map((t) => ({
+            x: t.x,
+            z: t.z,
+            h: Number.isFinite(t.h) ? t.h : 46,
+            a: t.a ? 1 : 0,
+          }));
       }
       if (data.upgrades && typeof data.upgrades === 'object') {
         for (const k of Object.keys(this.upgrades)) {

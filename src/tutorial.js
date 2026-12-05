@@ -8,10 +8,10 @@
 const STEPS = [
   {
     id: 'tie',
-    title: 'TIE DOWN THE GIANT',
-    sub: 'Aim at the glowing giant and hold LEFT CLICK to throw a rope. Then aim at the ground and click to pin it down.',
-    keys: ['MOUSE — AIM', 'LEFT CLICK — HOLD', 'LEFT CLICK — PIN'],
-    idle: 'Aim at the glowing giant and hold LEFT CLICK.',
+    title: 'THROW A ROPE',
+    sub: 'Press LEFT CLICK on the glowing monster to throw a rope and tie it down.',
+    keys: ['LEFT CLICK — THROW & TIE'],
+    idle: 'Press LEFT CLICK on the glowing monster.',
   },
 ];
 
@@ -124,7 +124,7 @@ export class TutorialSystem {
     this._transition = STEP_PAUSE;
     // The praise takes over the card, so the first tie ends with the lesson
     // said plainly instead of a small line under the old instruction.
-    if (this.titleEl) this.titleEl.textContent = 'NICE — YOUR FIRST GIANT!';
+    if (this.titleEl) this.titleEl.textContent = 'NICE — YOUR FIRST MONSTER!';
     if (this.subEl) this.subEl.textContent = 'The forest is yours now — wave 1 is coming.';
     this._setCoach('Get ready — the forest is waking up.', 1);
     if (this.innerEl) this.innerEl.classList.add('done');
@@ -216,13 +216,7 @@ export class TutorialSystem {
           return;
         }
       }
-      // Once the rope is on the giant the lesson moves on to the anchor, so the
-      // card always names the next click instead of repeating the last one.
-      if (webSystem && webSystem.tetheredMonster) {
-        this._setCoach('Rope on. Now aim at the ground and click to pin it down.', 0.6);
-      } else {
-        this._setCoach(step.idle, 0.15);
-      }
+      this._setCoach(step.idle, 0.15);
       return;
     }
   }

@@ -32,18 +32,18 @@ body.tutorial-mode #weather-vignette {
 
 #tutorial-overlay {
   position: fixed;
-  top: 20px;
-  left: 20px;
+  bottom: 26px;
+  left: 50%;
   z-index: 14;
   pointer-events: none;
   opacity: 0;
-  transform: translateY(-10px);
+  transform: translate(-50%, 10px);
   transition: opacity 0.4s ease, transform 0.4s ease;
 }
 
 #tutorial-overlay.show {
   opacity: 1;
-  transform: translateY(0);
+  transform: translate(-50%, 0);
 }
 
 #tutorial-overlay.hidden {
@@ -181,10 +181,9 @@ body.tutorial-mode #weather-vignette {
 
 @media (max-width: 700px) {
   #tutorial-overlay {
-    top: 10px;
-    left: 10px;
-    right: 10px;
-    width: auto;
+    bottom: 12px;
+    left: 50%;
+    width: calc(100vw - 20px);
   }
 
   .tutorial-inner {

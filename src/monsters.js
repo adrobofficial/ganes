@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { getTerrainHeight, HALF_WORLD, WORLD_SIZE } from './terrain.js';
-import { ropesForHp } from './progression.js?v=save1';
+import { ropesForHp } from './progression.js?v=trees1';
 
 const MONSTER_CONFIGS = [
   { path: 'assets/mosnter1.glb', scale: 5.85, radius: 7.3, height: 26.3, hpMult: 1.0, spdMult: 1.0, dmgMult: 1.0 },

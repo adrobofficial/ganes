@@ -11,7 +11,7 @@ import { WildlifeManager } from './animals.js';
 import {
   ProgressionSystem,
   POINT_REWARDS,
-} from './progression.js?v=save1';
+} from './progression.js?v=trees1';
 import { Minimap } from './minimap.js';
 import { createMarsBiodome } from './biodome.js?v=dome2';
 import { GameAudio } from './audio.js?v=polish1';
@@ -453,6 +453,9 @@ function pickReward(card, btn) {
 let lastNormalTreeAlert = 0;
 healthSystem.onTreeDestroyed = (tree, source) => {
   world.onTreeDestroyed(tree);
+  // A planted tree that falls leaves the save as well, so a reload does not
+  // grow back a forest the giants already destroyed.
+  if (tree && tree.isPlanted) progression.forgetPlantedTree(tree);
   if (source === 'restraint') {
     showAlert('The anchor tree is falling. Ropes are going with it.', 'warn', 2600);
     gameAudio.treeFall();
@@ -590,6 +593,21 @@ function getPlantTargetCoords() {
   };
 }
 
+/** Grows the trees the save remembers back into the forest after a reload. */
+function restoreSavedTrees() {
+  const list = progression.plantedTrees;
+  if (!list || list.length === 0) return;
+  const mods = progression.getModifiers();
+  for (let i = 0; i < list.length; i++) {
+    const saved = list[i];
+    const tree = world.plantTree(saved.x, saved.z, mods, !!saved.a, saved.h);
+    if (!tree) continue;
+    // A loaded forest stands at full size: without this every restored tree
+    // would start as a sapling and starve the oxygen bar right after load.
+    tree.growAnim = 1;
+  }
+}
+
 function tryPlantTree(isAncientSeed = false) {
   const mods = progression.getModifiers();
   if (!isAncientSeed && plantCooldownTimer > 0) {
@@ -603,7 +621,8 @@ function tryPlantTree(isAncientSeed = false) {
     return false;
   }
 
-  world.plantTree(x, z, mods, isAncientSeed);
+  const planted = world.plantTree(x, z, mods, isAncientSeed);
+  if (planted) progression.recordPlantedTree(planted, isAncientSeed);
   if (!isAncientSeed) {
     plantCooldownTimer = mods.plantCooldown;
     secondsSincePlant = 0;
@@ -797,6 +816,12 @@ window.addEventListener('mousedown', (e) => {
     tetherHold = true;
     webShotCooldownTimer = mods.webShootCooldown;
     gameAudio.tether();
+    // The tutorial teaches one click, so in the clearing the rope is staked to
+    // the ground straight away instead of asking for a second click.
+    if (tutorial.active) {
+      tetherHold = false;
+      anchorTetheredMonster();
+    }
     return;
   }
 
@@ -892,6 +917,8 @@ async function init() {
     // Apply saved Normal Tree Health upgrade immediately
     const mods = progression.getModifiers();
     healthSystem.applyTreeHealthUpgrade(mods.normalTreeHpMult);
+    // Bring back the trees the save remembers before the waves resume.
+    restoreSavedTrees();
 
     loadingBarEl.style.width = '100%';
     loadingWrapEl.classList.add('done');
@@ -1024,7 +1051,7 @@ function updateHUD(mods) {
   if (tutorial.active) {
     lastCountdownSec = -1;
     waveNumberEl.textContent = 'TUTORIAL';
-    waveDetailEl.textContent = 'Hold LEFT CLICK on the giant';
+    waveDetailEl.textContent = 'LEFT CLICK the monster';
   } else if (monsters.waveState === 'countdown') {
     const sec = Math.ceil(monsters.countdownTimer);
     waveNumberEl.textContent = `WAVE ${monsters.wave + 1}`;

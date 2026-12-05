@@ -3,9 +3,10 @@ import { getTerrainHeight, getTerrainNormal } from './terrain.js';
 
 /**
  * The tutorial gets its own quiet clearing instead of dropping the player into
- * the live forest: a mown grass disc ringed by four tall trees, a start pad in
- * the middle and one glowing beacon that marks whatever the current step wants
- * the player to look at. No monsters, no weather and no oxygen pressure here.
+ * the live forest: four tall trees around a flat patch of ground and one glowing
+ * beacon that marks whatever the current lesson wants the player to look at.
+ * No monsters, no weather and no oxygen pressure here, and no painted platform
+ * either: the player simply stands on the normal terrain.
  */
 
 const CLEARING_RADIUS = 30;
@@ -36,7 +37,6 @@ export class TutorialLevel {
     if (this.built) return;
     this.built = true;
     this._pickSite();
-    this._buildGround();
     this._buildTrees();
     this._buildBeacon();
   }
@@ -92,71 +92,6 @@ export class TutorialLevel {
 
     this.center.x = bestX;
     this.center.z = bestZ;
-  }
-
-  _groundPoint(localX, localZ, lift = 0.07) {
-    return getTerrainHeight(this.center.x + localX, this.center.z + localZ) + lift;
-  }
-
-  _buildGround() {
-    const group = new THREE.Group();
-    group.position.set(this.center.x, 0, this.center.z);
-    group.name = 'TutorialClearing';
-
-    // Mown grass disc, displaced to hug the terrain so it never floats.
-    const discGeo = new THREE.CircleGeometry(CLEARING_RADIUS, 96);
-    discGeo.rotateX(-Math.PI / 2);
-    const discPos = discGeo.attributes.position;
-    const discColors = new Float32Array(discPos.count * 3);
-    const grassDark = new THREE.Color('#3f7a3c');
-    const grassLight = new THREE.Color('#5f9f4d');
-    const tint = new THREE.Color();
-    for (let i = 0; i < discPos.count; i++) {
-      const lx = discPos.getX(i);
-      const lz = discPos.getZ(i);
-      discPos.setY(i, this._groundPoint(lx, lz));
-      const mix =
-        0.5 +
-        0.5 *
-          Math.sin((this.center.x + lx) * 0.09) *
-          Math.cos((this.center.z + lz) * 0.07);
-      tint.copy(grassDark).lerp(grassLight, mix);
-      discColors[i * 3] = tint.r;
-      discColors[i * 3 + 1] = tint.g;
-      discColors[i * 3 + 2] = tint.b;
-    }
-    discGeo.setAttribute('color', new THREE.BufferAttribute(discColors, 3));
-    discGeo.computeVertexNormals();
-
-    const discMat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.96,
-      metalness: 0.02,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-    });
-    const disc = new THREE.Mesh(discGeo, discMat);
-    disc.receiveShadow = true;
-    group.add(disc);
-
-    // Bright rim so the arena reads as a built space, not a random clearing.
-    const rimGeo = new THREE.RingGeometry(CLEARING_RADIUS - 1.3, CLEARING_RADIUS, 120);
-    rimGeo.rotateX(-Math.PI / 2);
-    const rimPos = rimGeo.attributes.position;
-    for (let i = 0; i < rimPos.count; i++) {
-      rimPos.setY(i, this._groundPoint(rimPos.getX(i), rimPos.getZ(i), 0.1));
-    }
-    const rimMat = new THREE.MeshBasicMaterial({
-      color: 0xc6f36b,
-      transparent: true,
-      opacity: 0.42,
-      depthWrite: false,
-    });
-    group.add(new THREE.Mesh(rimGeo, rimMat));
-
-    this.scene.add(group);
-    this.groundGroup = group;
   }
 
   _buildTrees() {
